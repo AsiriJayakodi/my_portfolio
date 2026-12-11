@@ -6,6 +6,7 @@ import About from "@/components/About/About";
 import Skills from "@/components/Skills/Skills";
 import Projects from "@/components/Projects/Projects";
 import Experience from "@/components/Experience/Experience";
+import Certifications from "@/components/Certifications/Certifications";
 import BlogArticle from "@/components/BlogArticle/BlogArticle";
 import Contact from "@/components/Contact/Contact";
 import CosmicBackground from "@/components/CosmicBackground/CosmicBackground";
@@ -24,7 +25,7 @@ export default function AdminPage() {
   const [password, setPassword] = useState('');
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
   const [error, setError] = useState('');
-  const [activeTab, setActiveTab] = useState<'visual' | 'photo' | 'cosmic' | 'messages' | 'cv' | 'settings'>('visual');
+  const [activeTab, setActiveTab] = useState<'visual' | 'certifications' | 'photo' | 'cosmic' | 'messages' | 'cv' | 'settings'>('visual');
   const [messages, setMessages] = useState<MessageItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
@@ -531,6 +532,12 @@ export default function AdminPage() {
             🖥️ Visual Editor
           </button>
           <button
+            onClick={() => setActiveTab('certifications')}
+            style={{ padding: '8px 14px', background: activeTab === 'certifications' ? 'var(--btn-primary-bg)' : 'var(--border-subtle)', border: '1px solid', borderColor: activeTab === 'certifications' ? 'var(--border-strong)' : 'transparent', color: activeTab === 'certifications' ? 'var(--btn-primary-text)' : 'var(--text-secondary)', fontWeight: '600', fontSize: '13px', borderRadius: '6px', cursor: 'pointer', fontFamily: 'var(--font-sans)' }}
+          >
+            🏅 Certifications
+          </button>
+          <button
             onClick={() => setActiveTab('photo')}
             style={{ padding: '8px 14px', background: activeTab === 'photo' ? 'var(--btn-primary-bg)' : 'var(--border-subtle)', border: '1px solid', borderColor: activeTab === 'photo' ? 'var(--border-strong)' : 'transparent', color: activeTab === 'photo' ? 'var(--btn-primary-text)' : 'var(--text-secondary)', fontWeight: '600', fontSize: '13px', borderRadius: '6px', cursor: 'pointer', fontFamily: 'var(--font-sans)' }}
           >
@@ -617,8 +624,16 @@ export default function AdminPage() {
             <Skills isAdmin={true} />
             <Projects isAdmin={true} />
             <Experience isAdmin={true} />
+            <Certifications isAdmin={true} />
             <BlogArticle isAdmin={true} />
             <Contact />
+          </div>
+        )}
+
+        {/* Tab: Dedicated Certifications Manager */}
+        {activeTab === 'certifications' && (
+          <div style={{ pointerEvents: 'auto' }}>
+            <Certifications isAdmin={true} />
           </div>
         )}
 
