@@ -45,6 +45,30 @@ const DEFAULT_CERTIFICATIONS = [
   },
 ];
 
+let seedPromise: Promise<void> | null = null;
+
+async function ensureSeededCertifications() {
+  if (!seedPromise) {
+    seedPromise = (async () => {
+      const count = await Certification.countDocuments();
+      if (count === 0) {
+        await Certification.bulkWrite(
+          DEFAULT_CERTIFICATIONS.map((cert) => ({
+            updateOne: {
+              filter: { title: cert.title, issuer: cert.issuer },
+              update: { $setOnInsert: cert },
+              upsert: true,
+            },
+          }))
+        );
+      }
+    })().finally(() => {
+      seedPromise = null;
+    });
+  }
+  await seedPromise;
+}
+
 export async function GET() {
   try {
     try {
@@ -62,8 +86,7 @@ export async function GET() {
       createdAt: -1,
     });
     if (certifications.length === 0) {
-      console.log('Certifications collection is empty. Seeding defaults...');
-      await Certification.insertMany(DEFAULT_CERTIFICATIONS);
+      await ensureSeededCertifications();
       certifications = await Certification.find({}).sort({
         displayOrder: 1,
         createdAt: -1,
