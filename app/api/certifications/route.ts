@@ -1,0 +1,127 @@
+import { NextResponse } from 'next/server';
+import connectToDatabase from '@/lib/db';
+import Certification from '@/models/Certification';
+import { checkAdminSession } from '@/lib/auth';
+
+const DEFAULT_CERTIFICATIONS = [
+  {
+    title: 'Certificate Course in Web Development',
+    issuer: 'CODL, University of Moratuwa',
+    issueDate: '2024',
+    expiryDate: '',
+    credentialId: '',
+    credentialUrl: '',
+    imageUrl: '',
+    description:
+      'Comprehensive training in modern full-stack web design, responsive UI engineering, and server-side fundamentals.',
+    skills: ['HTML5', 'CSS3', 'JavaScript', 'Web Engineering'],
+    displayOrder: 1,
+  },
+  {
+    title: 'Certificate Course in Computer Application Assistant',
+    issuer: 'YES Computer Institute',
+    issueDate: '2023',
+    expiryDate: '',
+    credentialId: '',
+    credentialUrl: '',
+    imageUrl: '',
+    description:
+      'Hands-on certification covering office automation, productivity workflows, and core computing operations.',
+    skills: ['IT Fundamentals', 'Productivity Systems'],
+    displayOrder: 2,
+  },
+  {
+    title: 'Web Design for Beginners',
+    issuer: 'Sololearn',
+    issueDate: '2023',
+    expiryDate: '',
+    credentialId: '',
+    credentialUrl: '',
+    imageUrl: '',
+    description:
+      'Foundational web development certificate focused on semantic markup, CSS layout systems, and interactive interfaces.',
+    skills: ['HTML', 'CSS', 'UI Design'],
+    displayOrder: 3,
+  },
+];
+
+export async function GET() {
+  try {
+    try {
+      await connectToDatabase();
+    } catch (dbError) {
+      console.warn(
+        'MongoDB connection failed in certifications fetch. Returning default fallback certifications. Error:',
+        dbError instanceof Error ? dbError.message : dbError
+      );
+      return NextResponse.json(DEFAULT_CERTIFICATIONS);
+    }
+
+    let certifications = await Certification.find({}).sort({
+      displayOrder: 1,
+      createdAt: -1,
+    });
+    if (certifications.length === 0) {
+      console.log('Certifications collection is empty. Seeding defaults...');
+      await Certification.insertMany(DEFAULT_CERTIFICATIONS);
+      certifications = await Certification.find({}).sort({
+        displayOrder: 1,
+        createdAt: -1,
+      });
+    }
+
+    return NextResponse.json(certifications);
+  } catch (error) {
+    console.error('Failed to fetch certifications:', error);
+    return NextResponse.json(
+      { error: 'Failed to fetch certifications' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const isAuthorized = await checkAdminSession();
+    if (!isAuthorized) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    await connectToDatabase();
+    const body = await request.json();
+
+    if (!body?.title?.trim() || !body?.issuer?.trim()) {
+      return NextResponse.json(
+        { error: 'Title and issuer are required.' },
+        { status: 400 }
+      );
+    }
+
+    const skills = Array.isArray(body.skills)
+      ? body.skills.map((s: unknown) => String(s).trim()).filter(Boolean)
+      : [];
+
+    const newCertification = await Certification.create({
+      title: String(body.title).trim(),
+      issuer: String(body.issuer).trim(),
+      issueDate: body.issueDate ? String(body.issueDate).trim() : '',
+      expiryDate: body.expiryDate ? String(body.expiryDate).trim() : '',
+      credentialId: body.credentialId ? String(body.credentialId).trim() : '',
+      credentialUrl: body.credentialUrl ? String(body.credentialUrl).trim() : '',
+      imageUrl: body.imageUrl ? String(body.imageUrl).trim() : '',
+      description: body.description ? String(body.description).trim() : '',
+      skills,
+      displayOrder: Number.isFinite(Number(body.displayOrder))
+        ? Number(body.displayOrder)
+        : 0,
+    });
+
+    return NextResponse.json(newCertification, { status: 201 });
+  } catch (error) {
+    console.error('Failed to create certification:', error);
+    return NextResponse.json(
+      { error: 'Failed to create certification' },
+      { status: 500 }
+    );
+  }
+}
