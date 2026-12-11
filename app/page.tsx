@@ -4,6 +4,7 @@ import HeroAboutStage from "@/components/HeroAboutStage/HeroAboutStage";
 import Skills from "@/components/Skills/Skills";
 import Projects from "@/components/Projects/Projects";
 import Experience from "@/components/Experience/Experience";
+import Certifications from "@/components/Certifications/Certifications";
 import BlogArticle from "@/components/BlogArticle/BlogArticle";
 import Contact from "@/components/Contact/Contact";
 import FloatingBrandLogo from "@/components/FloatingBrandLogo/FloatingBrandLogo";
@@ -57,6 +58,7 @@ export default async function Home() {
       />
       <Projects isAdmin={false} />
       <Experience />
+      <Certifications isAdmin={false} />
       <BlogArticle isAdmin={false} />
       <Contact />
     </main>
