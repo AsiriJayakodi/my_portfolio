@@ -7,6 +7,7 @@ interface ClotheslineRowProps {
   rowIndex: number;
   columnsPerRow: number;
   swingActive: boolean;
+  swingCycle: number;
   isAdmin?: boolean;
   uidPrefix: string;
   children: React.ReactNode[];
@@ -164,6 +165,7 @@ export default function ClotheslineRow({
   rowIndex,
   columnsPerRow,
   swingActive,
+  swingCycle,
   isAdmin = false,
   uidPrefix,
   children,
@@ -188,8 +190,10 @@ export default function ClotheslineRow({
     return () => obs.disconnect();
   }, [rowRevealed]);
 
-  // Baseline curve Y for the highest card in this column layout
-  const baseLineY = getAbsoluteCurveY(0, columnsPerRow);
+  // If a row only has 1 card, center it directly under the sag center (t = 0.5)
+  const isSingleCentered = children.length === 1;
+  const effectiveCols = isSingleCentered ? 1 : columnsPerRow;
+  const baseLineY = getAbsoluteCurveY(0, effectiveCols);
 
   return (
     <div
@@ -231,14 +235,16 @@ export default function ClotheslineRow({
 
       {/* Row cards suspended directly from the shared curve */}
       <div
-        className={styles.rowGrid}
+        className={`${styles.rowGrid} ${isSingleCentered ? styles.rowGridSingle : ""}`}
         style={{
-          gridTemplateColumns: `repeat(${columnsPerRow}, minmax(0, 1fr))`,
+          gridTemplateColumns: isSingleCentered
+            ? "minmax(0, 540px)"
+            : `repeat(${effectiveCols}, minmax(0, 1fr))`,
           paddingTop: `${Math.round(baseLineY + 28)}px`,
         }}
       >
         {children.map((cardContent, colIdx) => {
-          const curveDropPx = getCurveOffsetPx(colIdx, columnsPerRow);
+          const curveDropPx = getCurveOffsetPx(colIdx, effectiveCols);
           const durationMs = SWING_DURATIONS_MS[colIdx % SWING_DURATIONS_MS.length];
           const delayMs =
             SWING_DELAYS_MS[colIdx % SWING_DELAYS_MS.length] + rowIndex * 90;
@@ -250,6 +256,7 @@ export default function ClotheslineRow({
               style={{ marginTop: `${curveDropPx}px` }}
             >
               <div
+                key={swingActive ? `swing-${swingCycle}` : "idle"}
                 className={`${styles.hangingCardAssembly} ${
                   swingActive ? styles.hangingCardSwinging : ""
                 }`}

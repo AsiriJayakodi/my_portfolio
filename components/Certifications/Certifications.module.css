@@ -182,10 +182,14 @@
 
 .rowGrid {
   display: grid;
-  column-gap: 28px;
+  column-gap: 32px;
   align-items: stretch;
   position: relative;
   z-index: 3;
+}
+
+.rowGridSingle {
+  justify-content: center;
 }
 
 @media (max-width: 1024px) {
@@ -593,6 +597,79 @@
   color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: 13px;
+}
+
+.switcherBar {
+  margin-top: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.switchBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--glass-bg);
+  backdrop-filter: blur(10px);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.switchBtn:hover {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  border-color: var(--btn-primary-bg);
+  transform: translateY(-1px);
+}
+
+.switchCenter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.switchDots {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.switchDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  transition: width 0.25s ease, background-color 0.25s ease, border-color 0.25s ease;
+}
+
+.switchDotActive {
+  width: 24px;
+  background: var(--text-primary);
+  border-color: var(--text-primary);
+}
+
+.switchCounter {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-muted);
+  letter-spacing: 0.06em;
+  min-width: 52px;
+  text-align: center;
 }
 
 .headerActions {

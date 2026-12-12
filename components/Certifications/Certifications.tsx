@@ -4,6 +4,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import {
   Award,
   Building2,
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
   Eye,
   Pencil,
@@ -63,9 +65,12 @@ export const DEFAULT_CERTIFICATIONS: CertificationItem[] = [
   },
 ];
 
+const CARDS_PER_PAGE = 2;
+
 function useSectionPresence(threshold = 0.05) {
   const ref = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState(false);
+  const [enterCycle, setEnterCycle] = useState(0);
   const wasInViewRef = useRef(false);
 
   useEffect(() => {
@@ -76,6 +81,7 @@ function useSectionPresence(threshold = 0.05) {
         if (entry.isIntersecting && !wasInViewRef.current) {
           wasInViewRef.current = true;
           setInView(true);
+          setEnterCycle((c) => c + 1);
         } else if (!entry.isIntersecting && wasInViewRef.current) {
           wasInViewRef.current = false;
           setInView(false);
@@ -87,32 +93,23 @@ function useSectionPresence(threshold = 0.05) {
     return () => obs.disconnect();
   }, [threshold]);
 
-  return { ref, inView };
+  return { ref, inView, enterCycle };
 }
 
 function useColumnsPerRow() {
-  const [columns, setColumns] = useState(3);
+  const [columns, setColumns] = useState(2);
 
   useEffect(() => {
     const mobileQuery = window.matchMedia("(max-width: 640px)");
-    const tabletQuery = window.matchMedia("(max-width: 1024px)");
 
     const update = () => {
-      if (mobileQuery.matches) {
-        setColumns(1);
-      } else if (tabletQuery.matches) {
-        setColumns(2);
-      } else {
-        setColumns(3);
-      }
+      setColumns(mobileQuery.matches ? 1 : 2);
     };
 
     update();
     mobileQuery.addEventListener("change", update);
-    tabletQuery.addEventListener("change", update);
     return () => {
       mobileQuery.removeEventListener("change", update);
-      tabletQuery.removeEventListener("change", update);
     };
   }, []);
 
@@ -125,8 +122,10 @@ export default function Certifications({
   isAdmin?: boolean;
 }) {
   const uid = useId().replace(/:/g, "");
-  const { ref, inView: swingActive } = useSectionPresence(0.05);
+  const { ref, inView: swingActive, enterCycle } = useSectionPresence(0.05);
   const columnsPerRow = useColumnsPerRow();
+  const [currentPage, setCurrentPage] = useState(0);
+  const [switchCycle, setSwitchCycle] = useState(0);
   const [certifications, setCertifications] = useState<CertificationItem[]>(
     DEFAULT_CERTIFICATIONS
   );
@@ -315,6 +314,28 @@ export default function Certifications({
     }
   };
 
+  const totalPages = Math.max(1, Math.ceil(certifications.length / CARDS_PER_PAGE));
+  const safePage = Math.min(currentPage, totalPages - 1);
+  const pageStart = safePage * CARDS_PER_PAGE;
+  const visibleCerts = certifications.slice(pageStart, pageStart + CARDS_PER_PAGE);
+  const combinedSwingCycle = enterCycle + switchCycle;
+
+  const handlePrevPage = () => {
+    setCurrentPage((p) => (p - 1 + totalPages) % totalPages);
+    setSwitchCycle((c) => c + 1);
+  };
+
+  const handleNextPage = () => {
+    setCurrentPage((p) => (p + 1) % totalPages);
+    setSwitchCycle((c) => c + 1);
+  };
+
+  const handleSelectPage = (pageIdx: number) => {
+    if (pageIdx === safePage) return;
+    setCurrentPage(pageIdx);
+    setSwitchCycle((c) => c + 1);
+  };
+
   return (
     <section
       id="certifications"
@@ -351,151 +372,206 @@ export default function Certifications({
         {certifications.length === 0 ? (
           <div className={styles.emptyState}>No certifications listed yet.</div>
         ) : (
-          <div className={styles.clotheslineList}>
-            {Array.from(
-              { length: Math.ceil(certifications.length / columnsPerRow) },
-              (_, rowIdx) => {
-                const start = rowIdx * columnsPerRow;
-                const rowItems = certifications.slice(start, start + columnsPerRow);
-                return (
-                  <ClotheslineRow
-                    key={`row-${rowIdx}-${columnsPerRow}`}
-                    rowIndex={rowIdx}
-                    columnsPerRow={columnsPerRow}
-                    swingActive={swingActive}
-                    isAdmin={isAdmin}
-                    uidPrefix={uid}
-                  >
-                    {rowItems.map((cert, colIdx) => {
-                      const idx = start + colIdx;
-                      return (
-                        <article
-                          key={cert._id || `${cert.title}-${idx}`}
-                          className={styles.card}
-                        >
-                          <div className={styles.cardTop}>
-                            <div className={styles.cardMetaRow}>
-                              <div className={styles.iconWrap} aria-hidden="true">
-                                <Award size={18} />
-                              </div>
-                              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                                {cert.issueDate && (
-                                  <span className={styles.datePill}>
-                                    {cert.issueDate}
-                                    {cert.expiryDate ? ` — ${cert.expiryDate}` : ""}
+          <>
+            <div className={styles.clotheslineList}>
+              {Array.from(
+                { length: Math.ceil(visibleCerts.length / columnsPerRow) },
+                (_, rowIdx) => {
+                  const rowStart = rowIdx * columnsPerRow;
+                  const rowItems = visibleCerts.slice(
+                    rowStart,
+                    rowStart + columnsPerRow
+                  );
+                  return (
+                    <ClotheslineRow
+                      key={`page-${safePage}-row-${rowIdx}-${columnsPerRow}`}
+                      rowIndex={rowIdx}
+                      columnsPerRow={columnsPerRow}
+                      swingActive={swingActive}
+                      swingCycle={combinedSwingCycle}
+                      isAdmin={isAdmin}
+                      uidPrefix={`${uid}-p${safePage}`}
+                    >
+                      {rowItems.map((cert, colIdx) => {
+                        const idx = pageStart + rowStart + colIdx;
+                        return (
+                          <article
+                            key={cert._id || `${cert.title}-${idx}`}
+                            className={styles.card}
+                          >
+                            <div className={styles.cardTop}>
+                              <div className={styles.cardMetaRow}>
+                                <div className={styles.iconWrap} aria-hidden="true">
+                                  <Award size={18} />
+                                </div>
+                                <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                                  {cert.issueDate && (
+                                    <span className={styles.datePill}>
+                                      {cert.issueDate}
+                                      {cert.expiryDate ? ` — ${cert.expiryDate}` : ""}
+                                    </span>
+                                  )}
+                                  <span className={styles.indexTag}>
+                                    {String(idx + 1).padStart(2, "0")}
                                   </span>
-                                )}
-                                <span className={styles.indexTag}>
-                                  {String(idx + 1).padStart(2, "0")}
-                                </span>
-                                {isAdmin && (
-                                  <div className={styles.adminCardActions}>
-                                    <button
-                                      type="button"
-                                      className={styles.adminIconBtn}
-                                      onClick={() => openEditModal(cert)}
-                                      aria-label={`Edit ${cert.title}`}
-                                      title="Edit certification"
-                                    >
-                                      <Pencil size={13} />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className={`${styles.adminIconBtn} ${styles.adminDeleteBtn}`}
-                                      onClick={() => handleDelete(cert)}
-                                      aria-label={`Delete ${cert.title}`}
-                                      title="Delete certification"
-                                    >
-                                      <Trash2 size={13} />
-                                    </button>
-                                  </div>
-                                )}
+                                  {isAdmin && (
+                                    <div className={styles.adminCardActions}>
+                                      <button
+                                        type="button"
+                                        className={styles.adminIconBtn}
+                                        onClick={() => openEditModal(cert)}
+                                        aria-label={`Edit ${cert.title}`}
+                                        title="Edit certification"
+                                      >
+                                        <Pencil size={13} />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className={`${styles.adminIconBtn} ${styles.adminDeleteBtn}`}
+                                        onClick={() => handleDelete(cert)}
+                                        aria-label={`Delete ${cert.title}`}
+                                        title="Delete certification"
+                                      >
+                                        <Trash2 size={13} />
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
                               </div>
-                            </div>
 
-                            {cert.imageUrl && (
-                              <button
-                                type="button"
-                                className={styles.certThumbWrap}
-                                onClick={() => setPreviewCert(cert)}
-                                aria-label={`Preview certificate for ${cert.title}`}
-                              >
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img
-                                  src={cert.imageUrl}
-                                  alt={cert.title}
-                                  className={styles.certThumb}
-                                  loading="lazy"
-                                />
-                              </button>
-                            )}
-
-                            <h3 className={styles.cardTitle}>{cert.title}</h3>
-
-                            <div className={styles.issuerRow}>
-                              <Building2 size={14} aria-hidden="true" />
-                              <span>{cert.issuer}</span>
-                            </div>
-
-                            {cert.description && (
-                              <p className={styles.description}>{cert.description}</p>
-                            )}
-
-                            {cert.credentialId && (
-                              <div className={styles.credentialId}>
-                                ID: {cert.credentialId}
-                              </div>
-                            )}
-
-                            {cert.skills && cert.skills.length > 0 && (
-                              <div className={styles.skillsRow}>
-                                {cert.skills.map((skill) => (
-                                  <span key={skill} className={styles.skillChip}>
-                                    {skill}
-                                  </span>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-
-                          <div className={styles.cardFooter}>
-                            <span className={styles.verifiedNote}>
-                              <ShieldCheck size={14} aria-hidden="true" />
-                              <span>Verified</span>
-                            </span>
-
-                            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                               {cert.imageUrl && (
                                 <button
                                   type="button"
-                                  className={styles.verifyLink}
+                                  className={styles.certThumbWrap}
                                   onClick={() => setPreviewCert(cert)}
+                                  aria-label={`Preview certificate for ${cert.title}`}
                                 >
-                                  <Eye size={13} />
-                                  <span>Preview</span>
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={cert.imageUrl}
+                                    alt={cert.title}
+                                    className={styles.certThumb}
+                                    loading="lazy"
+                                  />
                                 </button>
                               )}
-                              {cert.credentialUrl && (
-                                <a
-                                  href={cert.credentialUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className={styles.verifyLink}
-                                >
-                                  <span>Verify</span>
-                                  <ExternalLink size={13} />
-                                </a>
+
+                              <h3 className={styles.cardTitle}>{cert.title}</h3>
+
+                              <div className={styles.issuerRow}>
+                                <Building2 size={14} aria-hidden="true" />
+                                <span>{cert.issuer}</span>
+                              </div>
+
+                              {cert.description && (
+                                <p className={styles.description}>{cert.description}</p>
+                              )}
+
+                              {cert.credentialId && (
+                                <div className={styles.credentialId}>
+                                  ID: {cert.credentialId}
+                                </div>
+                              )}
+
+                              {cert.skills && cert.skills.length > 0 && (
+                                <div className={styles.skillsRow}>
+                                  {cert.skills.map((skill) => (
+                                    <span key={skill} className={styles.skillChip}>
+                                      {skill}
+                                    </span>
+                                  ))}
+                                </div>
                               )}
                             </div>
-                          </div>
-                        </article>
-                      );
-                    })}
-                  </ClotheslineRow>
-                );
-              }
+
+                            <div className={styles.cardFooter}>
+                              <span className={styles.verifiedNote}>
+                                <ShieldCheck size={14} aria-hidden="true" />
+                                <span>Verified</span>
+                              </span>
+
+                              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                                {cert.imageUrl && (
+                                  <button
+                                    type="button"
+                                    className={styles.verifyLink}
+                                    onClick={() => setPreviewCert(cert)}
+                                  >
+                                    <Eye size={13} />
+                                    <span>Preview</span>
+                                  </button>
+                                )}
+                                {cert.credentialUrl && (
+                                  <a
+                                    href={cert.credentialUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className={styles.verifyLink}
+                                  >
+                                    <span>Verify</span>
+                                    <ExternalLink size={13} />
+                                  </a>
+                                )}
+                              </div>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </ClotheslineRow>
+                  );
+                }
+              )}
+            </div>
+
+            {totalPages > 1 && (
+              <div
+                className={styles.switcherBar}
+                role="navigation"
+                aria-label="Certifications pagination"
+              >
+                <button
+                  type="button"
+                  className={styles.switchBtn}
+                  onClick={handlePrevPage}
+                  aria-label="Previous certifications"
+                >
+                  <ChevronLeft size={15} />
+                  <span>Prev</span>
+                </button>
+
+                <div className={styles.switchCenter}>
+                  <div className={styles.switchDots}>
+                    {Array.from({ length: totalPages }, (_, pageIdx) => (
+                      <button
+                        key={`cert-page-dot-${pageIdx}`}
+                        type="button"
+                        className={`${styles.switchDot} ${
+                          pageIdx === safePage ? styles.switchDotActive : ""
+                        }`}
+                        onClick={() => handleSelectPage(pageIdx)}
+                        aria-label={`Show certifications page ${pageIdx + 1}`}
+                        aria-current={pageIdx === safePage ? "page" : undefined}
+                      />
+                    ))}
+                  </div>
+                  <span className={styles.switchCounter}>
+                    {String(safePage + 1).padStart(2, "0")} /{" "}
+                    {String(totalPages).padStart(2, "0")}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  className={styles.switchBtn}
+                  onClick={handleNextPage}
+                  aria-label="Next certifications"
+                >
+                  <span>Next</span>
+                  <ChevronRight size={15} />
+                </button>
+              </div>
             )}
-          </div>
+          </>
         )}
       </div>
 
