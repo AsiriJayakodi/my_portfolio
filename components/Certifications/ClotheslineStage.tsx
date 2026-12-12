@@ -219,31 +219,36 @@ export default function ClotheslineStage({
     return () => ro.disconnect();
   }, []);
 
-  // Measure active cards' intrinsic heights so shadows are never clipped & 2-up cards align cleanly
+  // Measure active cards' unrotated intrinsic heights (immune to swing rotation & never loops)
   const measureActiveHeight = useCallback(() => {
     const trackEl = trackRef.current;
     if (!trackEl) return;
-    const activeNodes = Array.from(
-      trackEl.querySelectorAll<HTMLElement>("[data-slide-role='active'] article")
+    const activeWraps = Array.from(
+      trackEl.querySelectorAll<HTMLElement>("[data-slide-role='active']")
     );
-    if (activeNodes.length === 0) return;
+    if (activeWraps.length === 0) return;
 
-    const prevHeights = activeNodes.map((n) => n.style.minHeight);
-    activeNodes.forEach((n) => {
-      n.style.minHeight = "";
+    const prevVars = activeWraps.map((w) => w.style.getPropertyValue("--equal-card-h"));
+    activeWraps.forEach((w) => w.style.removeProperty("--equal-card-h"));
+
+    const heights = activeWraps.map((w) => {
+      const article = w.querySelector<HTMLElement>("article");
+      return article ? article.offsetHeight : 0;
     });
 
-    const maxNatural = Math.max(
-      ...activeNodes.map((n) => Math.ceil(n.getBoundingClientRect().height))
-    );
-
-    activeNodes.forEach((n, i) => {
-      n.style.minHeight = prevHeights[i];
+    activeWraps.forEach((w, i) => {
+      if (prevVars[i]) {
+        w.style.setProperty("--equal-card-h", prevVars[i]);
+      }
     });
 
+    const maxNatural = Math.max(...heights, 0);
     if (maxNatural > 0) {
-      setEqualCardHeight(activeNodes.length >= 2 ? maxNatural : null);
-      setStageHeight(maxNatural + 98);
+      setEqualCardHeight((prev) =>
+        activeWraps.length >= 2 ? (prev === maxNatural ? prev : maxNatural) : null
+      );
+      const nextStageH = maxNatural + 98;
+      setStageHeight((prev) => (prev === nextStageH ? prev : nextStageH));
     }
   }, []);
 
@@ -251,15 +256,12 @@ export default function ClotheslineStage({
     const trackEl = trackRef.current;
     if (!trackEl) return;
     const rafId = requestAnimationFrame(measureActiveHeight);
-    const timer = setTimeout(measureActiveHeight, 150);
-    const ro = new ResizeObserver(measureActiveHeight);
+    const timer = setTimeout(measureActiveHeight, 180);
     const imgs = Array.from(trackEl.querySelectorAll("img"));
     imgs.forEach((img) => img.addEventListener("load", measureActiveHeight));
-    ro.observe(trackEl);
     return () => {
       cancelAnimationFrame(rafId);
       clearTimeout(timer);
-      ro.disconnect();
       imgs.forEach((img) => img.removeEventListener("load", measureActiveHeight));
     };
   }, [activeItems, stageWidth, measureActiveHeight]);
