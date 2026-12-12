@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   Award,
   Building2,
@@ -16,7 +16,10 @@ import {
   X,
 } from "lucide-react";
 import styles from "./Certifications.module.css";
-import ClotheslineRow from "./ClotheslineRow";
+import ClotheslineStage, {
+  type SlideTransitionState,
+  type SlidingCardEntry,
+} from "./ClotheslineStage";
 
 export interface CertificationItem {
   _id?: string;
@@ -65,26 +68,20 @@ export const DEFAULT_CERTIFICATIONS: CertificationItem[] = [
   },
 ];
 
-const CARDS_PER_PAGE = 2;
-
-function useColumnsPerRow() {
-  const [columns, setColumns] = useState(2);
+function usePageSize() {
+  const [pageSize, setPageSize] = useState(2);
 
   useEffect(() => {
     const mobileQuery = window.matchMedia("(max-width: 640px)");
-
     const update = () => {
-      setColumns(mobileQuery.matches ? 1 : 2);
+      setPageSize(mobileQuery.matches ? 1 : 2);
     };
-
     update();
     mobileQuery.addEventListener("change", update);
-    return () => {
-      mobileQuery.removeEventListener("change", update);
-    };
+    return () => mobileQuery.removeEventListener("change", update);
   }, []);
 
-  return columns;
+  return pageSize;
 }
 
 export default function Certifications({
@@ -93,8 +90,10 @@ export default function Certifications({
   isAdmin?: boolean;
 }) {
   const uid = useId().replace(/:/g, "");
-  const columnsPerRow = useColumnsPerRow();
+  const pageSize = usePageSize();
   const [currentPage, setCurrentPage] = useState(0);
+  const [transition, setTransition] = useState<SlideTransitionState | null>(null);
+  const transitionNonceRef = useRef(0);
   const [certifications, setCertifications] = useState<CertificationItem[]>(
     DEFAULT_CERTIFICATIONS
   );
@@ -283,23 +282,185 @@ export default function Certifications({
     }
   };
 
-  const totalPages = Math.max(1, Math.ceil(certifications.length / CARDS_PER_PAGE));
+  const totalPages = Math.max(1, Math.ceil(certifications.length / pageSize));
   const safePage = Math.min(currentPage, totalPages - 1);
-  const pageStart = safePage * CARDS_PER_PAGE;
-  const visibleCerts = certifications.slice(pageStart, pageStart + CARDS_PER_PAGE);
+
+  const buildPageEntries = useCallback(
+    (pageIdx: number): SlidingCardEntry[] => {
+      const start = pageIdx * pageSize;
+      const slice = certifications.slice(start, start + pageSize);
+      return slice.map((cert, colIdx) => {
+        const idx = start + colIdx;
+        const entryKey = cert._id || `${cert.title}-${idx}`;
+        return {
+          key: entryKey,
+          node: (
+            <article className={styles.card}>
+              <div className={styles.cardTop}>
+                <div className={styles.cardMetaRow}>
+                  <div className={styles.iconWrap} aria-hidden="true">
+                    <Award size={18} />
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                    {cert.issueDate && (
+                      <span className={styles.datePill}>
+                        {cert.issueDate}
+                        {cert.expiryDate ? ` — ${cert.expiryDate}` : ""}
+                      </span>
+                    )}
+                    <span className={styles.indexTag}>
+                      {String(idx + 1).padStart(2, "0")}
+                    </span>
+                    {isAdmin && (
+                      <div className={styles.adminCardActions}>
+                        <button
+                          type="button"
+                          className={styles.adminIconBtn}
+                          onClick={() => openEditModal(cert)}
+                          aria-label={`Edit ${cert.title}`}
+                          title="Edit certification"
+                        >
+                          <Pencil size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          className={`${styles.adminIconBtn} ${styles.adminDeleteBtn}`}
+                          onClick={() => handleDelete(cert)}
+                          aria-label={`Delete ${cert.title}`}
+                          title="Delete certification"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {cert.imageUrl && (
+                  <button
+                    type="button"
+                    className={styles.certThumbWrap}
+                    onClick={() => setPreviewCert(cert)}
+                    aria-label={`Preview certificate for ${cert.title}`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={cert.imageUrl}
+                      alt={cert.title}
+                      className={styles.certThumb}
+                      loading="lazy"
+                    />
+                  </button>
+                )}
+
+                <h3 className={styles.cardTitle}>{cert.title}</h3>
+
+                <div className={styles.issuerRow}>
+                  <Building2 size={14} aria-hidden="true" />
+                  <span>{cert.issuer}</span>
+                </div>
+
+                {cert.description && (
+                  <p className={styles.description}>{cert.description}</p>
+                )}
+
+                {cert.credentialId && (
+                  <div className={styles.credentialId}>ID: {cert.credentialId}</div>
+                )}
+
+                {cert.skills && cert.skills.length > 0 && (
+                  <div className={styles.skillsRow}>
+                    {cert.skills.map((skill) => (
+                      <span key={skill} className={styles.skillChip}>
+                        {skill}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className={styles.cardFooter}>
+                <span className={styles.verifiedNote}>
+                  <ShieldCheck size={14} aria-hidden="true" />
+                  <span>Verified</span>
+                </span>
+
+                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                  {cert.imageUrl && (
+                    <button
+                      type="button"
+                      className={styles.verifyLink}
+                      onClick={() => setPreviewCert(cert)}
+                    >
+                      <Eye size={13} />
+                      <span>Preview</span>
+                    </button>
+                  )}
+                  {cert.credentialUrl && (
+                    <a
+                      href={cert.credentialUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={styles.verifyLink}
+                    >
+                      <span>Verify</span>
+                      <ExternalLink size={13} />
+                    </a>
+                  )}
+                </div>
+              </div>
+            </article>
+          ),
+        };
+      });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [certifications, pageSize, isAdmin]
+  );
+
+  const activeEntries = buildPageEntries(safePage);
+
+  const navigateToPage = (targetPage: number, dir: 1 | -1) => {
+    if (totalPages <= 1 || targetPage === safePage || transition) return;
+    const reducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (reducedMotion) {
+      setCurrentPage(targetPage);
+      return;
+    }
+
+    const outgoing = buildPageEntries(safePage);
+    const incoming = buildPageEntries(targetPage);
+    transitionNonceRef.current += 1;
+    setCurrentPage(targetPage);
+    setTransition({
+      outgoing,
+      incoming,
+      direction: dir,
+      nonce: transitionNonceRef.current,
+    });
+  };
 
   const handlePrevPage = () => {
-    setCurrentPage((p) => (p - 1 + totalPages) % totalPages);
+    const prev = (safePage - 1 + totalPages) % totalPages;
+    navigateToPage(prev, -1);
   };
 
   const handleNextPage = () => {
-    setCurrentPage((p) => (p + 1) % totalPages);
+    const next = (safePage + 1) % totalPages;
+    navigateToPage(next, 1);
   };
 
   const handleSelectPage = (pageIdx: number) => {
     if (pageIdx === safePage) return;
-    setCurrentPage(pageIdx);
+    navigateToPage(pageIdx, pageIdx > safePage ? 1 : -1);
   };
+
+  const handleTransitionComplete = useCallback(() => {
+    setTransition(null);
+  }, []);
 
   return (
     <section
@@ -337,154 +498,17 @@ export default function Certifications({
           <div className={styles.emptyState}>No certifications listed yet.</div>
         ) : (
           <>
-            <div className={styles.clotheslineList}>
-              {Array.from(
-                { length: Math.ceil(visibleCerts.length / columnsPerRow) },
-                (_, rowIdx) => {
-                  const rowStart = rowIdx * columnsPerRow;
-                  const rowItems = visibleCerts.slice(
-                    rowStart,
-                    rowStart + columnsPerRow
-                  );
-                  return (
-                    <ClotheslineRow
-                      key={`page-${safePage}-row-${rowIdx}-${columnsPerRow}`}
-                      rowIndex={rowIdx}
-                      columnsPerRow={columnsPerRow}
-                      pageKey={`p${safePage}-r${rowIdx}-c${columnsPerRow}`}
-                      isAdmin={isAdmin}
-                      uidPrefix={`${uid}-p${safePage}`}
-                    >
-                      {rowItems.map((cert, colIdx) => {
-                        const idx = pageStart + rowStart + colIdx;
-                        return (
-                          <article
-                            key={cert._id || `${cert.title}-${idx}`}
-                            className={styles.card}
-                          >
-                            <div className={styles.cardTop}>
-                              <div className={styles.cardMetaRow}>
-                                <div className={styles.iconWrap} aria-hidden="true">
-                                  <Award size={18} />
-                                </div>
-                                <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                                  {cert.issueDate && (
-                                    <span className={styles.datePill}>
-                                      {cert.issueDate}
-                                      {cert.expiryDate ? ` — ${cert.expiryDate}` : ""}
-                                    </span>
-                                  )}
-                                  <span className={styles.indexTag}>
-                                    {String(idx + 1).padStart(2, "0")}
-                                  </span>
-                                  {isAdmin && (
-                                    <div className={styles.adminCardActions}>
-                                      <button
-                                        type="button"
-                                        className={styles.adminIconBtn}
-                                        onClick={() => openEditModal(cert)}
-                                        aria-label={`Edit ${cert.title}`}
-                                        title="Edit certification"
-                                      >
-                                        <Pencil size={13} />
-                                      </button>
-                                      <button
-                                        type="button"
-                                        className={`${styles.adminIconBtn} ${styles.adminDeleteBtn}`}
-                                        onClick={() => handleDelete(cert)}
-                                        aria-label={`Delete ${cert.title}`}
-                                        title="Delete certification"
-                                      >
-                                        <Trash2 size={13} />
-                                      </button>
-                                    </div>
-                                  )}
-                                </div>
-                              </div>
-
-                              {cert.imageUrl && (
-                                <button
-                                  type="button"
-                                  className={styles.certThumbWrap}
-                                  onClick={() => setPreviewCert(cert)}
-                                  aria-label={`Preview certificate for ${cert.title}`}
-                                >
-                                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  <img
-                                    src={cert.imageUrl}
-                                    alt={cert.title}
-                                    className={styles.certThumb}
-                                    loading="lazy"
-                                  />
-                                </button>
-                              )}
-
-                              <h3 className={styles.cardTitle}>{cert.title}</h3>
-
-                              <div className={styles.issuerRow}>
-                                <Building2 size={14} aria-hidden="true" />
-                                <span>{cert.issuer}</span>
-                              </div>
-
-                              {cert.description && (
-                                <p className={styles.description}>{cert.description}</p>
-                              )}
-
-                              {cert.credentialId && (
-                                <div className={styles.credentialId}>
-                                  ID: {cert.credentialId}
-                                </div>
-                              )}
-
-                              {cert.skills && cert.skills.length > 0 && (
-                                <div className={styles.skillsRow}>
-                                  {cert.skills.map((skill) => (
-                                    <span key={skill} className={styles.skillChip}>
-                                      {skill}
-                                    </span>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
-
-                            <div className={styles.cardFooter}>
-                              <span className={styles.verifiedNote}>
-                                <ShieldCheck size={14} aria-hidden="true" />
-                                <span>Verified</span>
-                              </span>
-
-                              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                                {cert.imageUrl && (
-                                  <button
-                                    type="button"
-                                    className={styles.verifyLink}
-                                    onClick={() => setPreviewCert(cert)}
-                                  >
-                                    <Eye size={13} />
-                                    <span>Preview</span>
-                                  </button>
-                                )}
-                                {cert.credentialUrl && (
-                                  <a
-                                    href={cert.credentialUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className={styles.verifyLink}
-                                  >
-                                    <span>Verify</span>
-                                    <ExternalLink size={13} />
-                                  </a>
-                                )}
-                              </div>
-                            </div>
-                          </article>
-                        );
-                      })}
-                    </ClotheslineRow>
-                  );
-                }
-              )}
-            </div>
+            <ClotheslineStage
+              pageIndex={safePage}
+              items={activeEntries}
+              transition={transition}
+              onTransitionComplete={handleTransitionComplete}
+              totalPages={totalPages}
+              isAdmin={isAdmin}
+              uidPrefix={uid}
+              onSwipeNext={handleNextPage}
+              onSwipePrev={handlePrevPage}
+            />
 
             {totalPages > 1 && (
               <div

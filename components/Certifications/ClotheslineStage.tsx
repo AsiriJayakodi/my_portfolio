@@ -1,0 +1,682 @@
+"use client";
+
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import styles from "./Certifications.module.css";
+
+if (typeof window !== "undefined") {
+  gsap.registerPlugin(ScrollTrigger);
+}
+
+export interface SlidingCardEntry {
+  key: string;
+  node: React.ReactNode;
+}
+
+export interface SlideTransitionState {
+  outgoing: SlidingCardEntry[];
+  incoming: SlidingCardEntry[];
+  direction: 1 | -1;
+  nonce: number;
+}
+
+interface ClotheslineStageProps {
+  pageIndex: number;
+  items: SlidingCardEntry[];
+  transition: SlideTransitionState | null;
+  onTransitionComplete: () => void;
+  totalPages: number;
+  isAdmin?: boolean;
+  uidPrefix: string;
+  onSwipeNext: () => void;
+  onSwipePrev: () => void;
+}
+
+const LOOP_HEIGHT_PX = 28;
+const CARD_GAP_PX = 36;
+const MAX_DESKTOP_CARD_W = 374;
+
+/**
+ * Exact quadratic Bezier curve Y for the clothesline SVG:
+ * path d="M 0 6 Q 600 46 1200 6" inside height = 46px.
+ * Naturally continues upward outside [0, 1] as cards slide off/on the wire ends.
+ */
+function getCurveY(t: number): number {
+  return 6 + 80 * t * (1 - t);
+}
+
+function getLayoutMetrics(stageWidth: number, count: number) {
+  const safeW = Math.max(300, stageWidth);
+  const isTwoUp = count >= 2 && safeW >= 640;
+  const cardWidth = isTwoUp
+    ? Math.min(MAX_DESKTOP_CARD_W, Math.floor((safeW - CARD_GAP_PX - 64) / 2))
+    : Math.min(MAX_DESKTOP_CARD_W, Math.floor(safeW - 32));
+
+  const restTs: number[] = [];
+  if (isTwoUp) {
+    const halfSpan = (cardWidth / 2 + CARD_GAP_PX / 2) / safeW;
+    restTs.push(0.5 - halfSpan, 0.5 + halfSpan);
+  } else {
+    restTs.push(0.5);
+  }
+
+  return { safeW, cardWidth, restTs, isTwoUp };
+}
+
+function ConnectingLoopSvg({ idSuffix }: { idSuffix: string }) {
+  const outerGradId = `cl-eyelet-outer-${idSuffix}`;
+  const innerGradId = `cl-eyelet-inner-${idSuffix}`;
+
+  return (
+    <svg
+      className={styles.connectingLoopSvg}
+      viewBox="0 0 56 64"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient
+          id={outerGradId}
+          x1="21"
+          y1="40"
+          x2="35"
+          y2="55"
+          gradientUnits="userSpaceOnUse"
+        >
+          <stop offset="0%" stopColor="#f3f4f7" />
+          <stop offset="32%" stopColor="#a7aab5" />
+          <stop offset="68%" stopColor="#484b54" />
+          <stop offset="100%" stopColor="#ced1da" />
+        </linearGradient>
+        <linearGradient
+          id={innerGradId}
+          x1="34"
+          y1="54"
+          x2="22"
+          y2="41"
+          gradientUnits="userSpaceOnUse"
+        >
+          <stop offset="0%" stopColor="#d8dae2" />
+          <stop offset="50%" stopColor="#3c3f47" />
+          <stop offset="100%" stopColor="#17181d" />
+        </linearGradient>
+      </defs>
+
+      <circle cx="28.7" cy="49.2" r="7.4" fill="rgba(0, 0, 0, 0.4)" />
+      <circle
+        cx="28"
+        cy="48"
+        r="7.1"
+        fill={`url(#${outerGradId})`}
+        stroke="rgba(255, 255, 255, 0.28)"
+        strokeWidth="0.55"
+      />
+      <circle cx="28" cy="48" r="4.8" fill={`url(#${innerGradId})`} />
+      <circle cx="28" cy="48" r="3.3" fill="var(--card-hole-bg)" />
+      <path
+        d="M 22.9 45.3 A 5.7 5.7 0 0 1 30.2 42.4"
+        stroke="rgba(255, 255, 255, 0.78)"
+        strokeWidth="0.95"
+        strokeLinecap="round"
+      />
+
+      <path
+        d="M 26.6 47.4 C 24.4 36.0, 24.2 19.5, 27.6 5.2 C 30.8 18.8, 31.4 35.4, 29.3 47.4"
+        stroke="var(--card-string-shadow)"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        transform="translate(1.2, 1.4)"
+      />
+      <path
+        d="M 26.5 47.2 C 24.4 35.8, 24.3 19.4, 27.8 5.2 C 31.0 18.6, 31.5 35.2, 29.4 47.2"
+        stroke="var(--card-string-base)"
+        strokeWidth="2.35"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M 26.5 47.2 C 24.4 35.8, 24.3 19.4, 27.8 5.2 C 31.0 18.6, 31.5 35.2, 29.4 47.2"
+        stroke="var(--card-string-highlight)"
+        strokeWidth="0.9"
+        strokeDasharray="1.8 2.2"
+        strokeLinecap="round"
+      />
+
+      <path
+        d="M 25.0 7.4 Q 28.0 4.2 31.0 7.6"
+        stroke="var(--card-string-shadow)"
+        strokeWidth="2.9"
+        strokeLinecap="round"
+        transform="translate(0.5, 1.0)"
+      />
+      <path
+        d="M 25.0 7.0 Q 28.0 3.8 31.0 7.2"
+        stroke="var(--card-string-base)"
+        strokeWidth="2.7"
+        strokeLinecap="round"
+      />
+      <path
+        d="M 25.7 6.7 Q 28.0 4.3 30.3 6.9"
+        stroke="var(--card-string-highlight)"
+        strokeWidth="0.95"
+        strokeLinecap="round"
+      />
+
+      <path
+        d="M 23.4 34.4 Q 28.0 32.2 32.6 34.6"
+        stroke="var(--card-string-shadow)"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        transform="translate(0.4, 0.9)"
+      />
+      <path
+        d="M 23.4 34.1 Q 28.0 31.9 32.6 34.3"
+        stroke="var(--card-string-base)"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export default function ClotheslineStage({
+  pageIndex,
+  items,
+  transition,
+  onTransitionComplete,
+  totalPages,
+  isAdmin = false,
+  uidPrefix,
+  onSwipeNext,
+  onSwipePrev,
+}: ClotheslineStageProps) {
+  const stageRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+
+  const [stageWidth, setStageWidth] = useState(880);
+  const [stageHeight, setStageHeight] = useState(440);
+  const [equalCardHeight, setEqualCardHeight] = useState<number | null>(null);
+
+  const isAnimatingSlideRef = useRef<boolean>(false);
+  const activeTlRef = useRef<gsap.core.Timeline | null>(null);
+  const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
+
+  const activeItems = transition ? transition.incoming : items;
+  const outgoingItems = transition ? transition.outgoing : [];
+
+  // Measure live stage width responsively via ResizeObserver callback
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect.width;
+      if (w && w > 0) setStageWidth(Math.round(w));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // Measure active cards' intrinsic heights so shadows are never clipped & 2-up cards align cleanly
+  const measureActiveHeight = useCallback(() => {
+    const trackEl = trackRef.current;
+    if (!trackEl) return;
+    const activeNodes = Array.from(
+      trackEl.querySelectorAll<HTMLElement>("[data-slide-role='active'] article")
+    );
+    if (activeNodes.length === 0) return;
+
+    const prevHeights = activeNodes.map((n) => n.style.minHeight);
+    activeNodes.forEach((n) => {
+      n.style.minHeight = "";
+    });
+
+    const maxNatural = Math.max(
+      ...activeNodes.map((n) => Math.ceil(n.getBoundingClientRect().height))
+    );
+
+    activeNodes.forEach((n, i) => {
+      n.style.minHeight = prevHeights[i];
+    });
+
+    if (maxNatural > 0) {
+      setEqualCardHeight(activeNodes.length >= 2 ? maxNatural : null);
+      setStageHeight(maxNatural + 98);
+    }
+  }, []);
+
+  useEffect(() => {
+    const trackEl = trackRef.current;
+    if (!trackEl) return;
+    const rafId = requestAnimationFrame(measureActiveHeight);
+    const timer = setTimeout(measureActiveHeight, 150);
+    const ro = new ResizeObserver(measureActiveHeight);
+    const imgs = Array.from(trackEl.querySelectorAll("img"));
+    imgs.forEach((img) => img.addEventListener("load", measureActiveHeight));
+    ro.observe(trackEl);
+    return () => {
+      cancelAnimationFrame(rafId);
+      clearTimeout(timer);
+      ro.disconnect();
+      imgs.forEach((img) => img.removeEventListener("load", measureActiveHeight));
+    };
+  }, [activeItems, stageWidth, measureActiveHeight]);
+
+  // Position cards directly on the curve whenever at rest or viewport resizes
+  useLayoutEffect(() => {
+    if (transition) return;
+    const trackEl = trackRef.current;
+    if (!trackEl) return;
+
+    const activeWraps = Array.from(
+      trackEl.querySelectorAll<HTMLElement>("[data-slide-role='active']")
+    );
+    const { safeW, cardWidth, restTs } = getLayoutMetrics(
+      stageWidth,
+      activeWraps.length
+    );
+
+    activeWraps.forEach((wrap, i) => {
+      const t = restTs[i] ?? 0.5;
+      gsap.set(wrap, {
+        x: t * safeW - cardWidth / 2,
+        y: getCurveY(t) + LOOP_HEIGHT_PX,
+        width: cardWidth,
+        opacity: 1,
+        force3D: true,
+      });
+    });
+  }, [stageWidth, activeItems, transition]);
+
+  // Curve-locked one-by-one GSAP clothesline slide timeline
+  useLayoutEffect(() => {
+    if (!transition) return;
+    const trackEl = trackRef.current;
+    if (!trackEl) return;
+
+    activeTlRef.current?.kill();
+    isAnimatingSlideRef.current = true;
+
+    const outgoingWraps = Array.from(
+      trackEl.querySelectorAll<HTMLElement>("[data-slide-role='outgoing']")
+    );
+    const incomingWraps = Array.from(
+      trackEl.querySelectorAll<HTMLElement>("[data-slide-role='active']")
+    );
+
+    const outMetrics = getLayoutMetrics(stageWidth, outgoingWraps.length);
+    const inMetrics = getLayoutMetrics(stageWidth, incomingWraps.length);
+    const dir = transition.direction; // +1 = Next (slide left), -1 = Prev (slide right)
+
+    const exitTargetT = dir === 1 ? -0.34 : 1.34;
+    const enterStartT = dir === 1 ? 1.34 : -0.34;
+
+    // Leading edge card exits first ("one by one")
+    const outOrder =
+      dir === 1
+        ? outgoingWraps.map((el, i) => ({ el, restT: outMetrics.restTs[i] ?? 0.5 }))
+        : outgoingWraps
+            .map((el, i) => ({ el, restT: outMetrics.restTs[i] ?? 0.5 }))
+            .reverse();
+
+    // Card traveling furthest enters first so incoming cards never cross each other
+    const inOrder =
+      dir === 1
+        ? incomingWraps.map((el, i) => ({ el, restT: inMetrics.restTs[i] ?? 0.5 }))
+        : incomingWraps
+            .map((el, i) => ({ el, restT: inMetrics.restTs[i] ?? 0.5 }))
+            .reverse();
+
+    const placeOnCurve = (
+      el: HTMLElement,
+      t: number,
+      safeW: number,
+      cardW: number
+    ) => {
+      gsap.set(el, {
+        x: t * safeW - cardW / 2,
+        y: getCurveY(t) + LOOP_HEIGHT_PX,
+        width: cardW,
+        force3D: true,
+      });
+    };
+
+    // Place incoming cards off-screen on the wire before timeline starts
+    inOrder.forEach(({ el }) => {
+      placeOnCurve(el, enterStartT, inMetrics.safeW, inMetrics.cardWidth);
+      gsap.set(el, { opacity: 0 });
+      const asm = el.querySelector<HTMLElement>("[data-hanging-assembly='true']");
+      if (asm) gsap.set(asm, { rotation: dir === 1 ? -7.2 : 7.2, force3D: true });
+    });
+
+    const tl = gsap.timeline({
+      onComplete: () => {
+        isAnimatingSlideRef.current = false;
+        onTransitionComplete();
+      },
+    });
+    activeTlRef.current = tl;
+
+    // 1. Outgoing cards glide off one by one along the curved string
+    outOrder.forEach(({ el, restT }, seqIdx) => {
+      const startTime = seqIdx * 0.14;
+      const proxy = { t: restT };
+      const asm = el.querySelector<HTMLElement>("[data-hanging-assembly='true']");
+
+      placeOnCurve(el, restT, outMetrics.safeW, outMetrics.cardWidth);
+
+      tl.to(
+        proxy,
+        {
+          t: exitTargetT,
+          duration: 0.68,
+          ease: "power2.inOut",
+          onUpdate: () =>
+            placeOnCurve(el, proxy.t, outMetrics.safeW, outMetrics.cardWidth),
+        },
+        startTime
+      );
+
+      if (asm) {
+        tl.to(
+          asm,
+          {
+            rotation: dir === 1 ? 7.5 : -7.5,
+            duration: 0.34,
+            ease: "power2.out",
+            force3D: true,
+          },
+          startTime
+        );
+      }
+
+      tl.to(
+        el,
+        {
+          opacity: 0,
+          duration: 0.24,
+          ease: "power1.in",
+        },
+        startTime + 0.42
+      );
+    });
+
+    // 2. Incoming cards glide in one by one along the curved string & elastically settle
+    const enterBaseTime = outOrder.length > 1 ? 0.32 : 0.22;
+    inOrder.forEach(({ el, restT }, seqIdx) => {
+      const startTime = enterBaseTime + seqIdx * 0.16;
+      const proxy = { t: enterStartT };
+      const asm = el.querySelector<HTMLElement>("[data-hanging-assembly='true']");
+
+      tl.to(
+        proxy,
+        {
+          t: restT,
+          duration: 0.84,
+          ease: "power3.out",
+          onUpdate: () =>
+            placeOnCurve(el, proxy.t, inMetrics.safeW, inMetrics.cardWidth),
+        },
+        startTime
+      );
+
+      tl.to(
+        el,
+        {
+          opacity: 1,
+          duration: 0.28,
+          ease: "power2.out",
+        },
+        startTime + 0.04
+      );
+
+      if (asm) {
+        tl.to(
+          asm,
+          {
+            rotation: 0,
+            duration: 2.05,
+            ease: "elastic.out(1.04, 0.34)",
+            force3D: true,
+          },
+          startTime + 0.28
+        );
+      }
+    });
+
+    return () => {
+      tl.kill();
+      isAnimatingSlideRef.current = false;
+    };
+  }, [transition, stageWidth, onTransitionComplete]);
+
+  // Repeated bidirectional ScrollTrigger swing + live scroll-velocity inertia
+  useEffect(() => {
+    const stageEl = stageRef.current;
+    if (!stageEl || isAdmin) return;
+
+    const mm = gsap.matchMedia();
+    let settleTimer: ReturnType<typeof setTimeout> | null = null;
+
+    mm.add("(prefers-reduced-motion: no-preference)", () => {
+      const getActiveAssemblies = () =>
+        Array.from(
+          stageEl.querySelectorAll<HTMLElement>(
+            "[data-slide-role='active'] [data-hanging-assembly='true']"
+          )
+        );
+
+      const triggerElasticSwing = (initialAngle: number) => {
+        if (isAnimatingSlideRef.current) return;
+        const assemblies = getActiveAssemblies();
+        if (assemblies.length === 0) return;
+        if (settleTimer) {
+          clearTimeout(settleTimer);
+          settleTimer = null;
+        }
+        gsap.fromTo(
+          assemblies,
+          { rotation: initialAngle },
+          {
+            rotation: 0,
+            duration: 2.2,
+            ease: "elastic.out(1.04, 0.34)",
+            stagger: 0.09,
+            overwrite: "auto",
+            force3D: true,
+          }
+        );
+      };
+
+      const st = ScrollTrigger.create({
+        trigger: stageEl,
+        start: "top 92%",
+        end: "bottom 8%",
+        onEnter: () => triggerElasticSwing(-5.6),
+        onEnterBack: () => triggerElasticSwing(5.6),
+        onUpdate: (self) => {
+          if (isAnimatingSlideRef.current) return;
+          const vel = self.getVelocity();
+          if (Math.abs(vel) < 160) return;
+          const assemblies = getActiveAssemblies();
+          if (assemblies.length === 0) return;
+          const targetTilt = gsap.utils.clamp(-6.5, 6.5, -vel / 380);
+          gsap.to(assemblies, {
+            rotation: targetTilt,
+            duration: 0.28,
+            ease: "power2.out",
+            stagger: 0.04,
+            overwrite: "auto",
+            force3D: true,
+          });
+          if (settleTimer) clearTimeout(settleTimer);
+          settleTimer = setTimeout(() => {
+            if (isAnimatingSlideRef.current) return;
+            gsap.to(getActiveAssemblies(), {
+              rotation: 0,
+              duration: 1.95,
+              ease: "elastic.out(1.02, 0.32)",
+              stagger: 0.07,
+              overwrite: "auto",
+              force3D: true,
+            });
+          }, 110);
+        },
+        onLeave: () => {
+          if (settleTimer) {
+            clearTimeout(settleTimer);
+            settleTimer = null;
+          }
+          if (!isAnimatingSlideRef.current) {
+            gsap.set(getActiveAssemblies(), { rotation: 0 });
+          }
+        },
+        onLeaveBack: () => {
+          if (settleTimer) {
+            clearTimeout(settleTimer);
+            settleTimer = null;
+          }
+          if (!isAnimatingSlideRef.current) {
+            gsap.set(getActiveAssemblies(), { rotation: 0 });
+          }
+        },
+      });
+
+      return () => {
+        if (settleTimer) clearTimeout(settleTimer);
+        st.kill();
+      };
+    });
+
+    return () => {
+      if (settleTimer) clearTimeout(settleTimer);
+      mm.revert();
+    };
+  }, [isAdmin]);
+
+  // Pointer / touch swipe handlers (ignored on buttons/links/inputs)
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (totalPages <= 1) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("button, a, input, textarea")) return;
+    pointerStartRef.current = { x: e.clientX, y: e.clientY };
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!pointerStartRef.current || totalPages <= 1) return;
+    const dx = e.clientX - pointerStartRef.current.x;
+    const dy = e.clientY - pointerStartRef.current.y;
+    pointerStartRef.current = null;
+
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+      if (dx < 0) {
+        onSwipeNext();
+      } else {
+        onSwipePrev();
+      }
+    }
+  };
+
+  const handlePointerCancel = () => {
+    pointerStartRef.current = null;
+  };
+
+  return (
+    <div
+      ref={stageRef}
+      className={styles.clotheslineStage}
+      onPointerDown={handlePointerDown}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerCancel}
+    >
+      {/* Persistent shared gently curved horizontal clothesline */}
+      <svg
+        className={styles.clotheslineSvg}
+        viewBox="0 0 1200 46"
+        preserveAspectRatio="none"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+      >
+        <path
+          d="M 0 6 Q 600 46 1200 6"
+          stroke="var(--clothesline-shadow)"
+          strokeWidth="3.2"
+          vectorEffect="non-scaling-stroke"
+          transform="translate(0, 2)"
+        />
+        <path
+          d="M 0 6 Q 600 46 1200 6"
+          stroke="var(--clothesline-stroke)"
+          strokeWidth="2.1"
+          vectorEffect="non-scaling-stroke"
+        />
+        <path
+          d="M 0 6 Q 600 46 1200 6"
+          stroke="var(--clothesline-highlight)"
+          strokeWidth="0.75"
+          strokeDasharray="6 5"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+
+      {/* Clipped sliding track with soft horizontal edge fade */}
+      <div
+        ref={trackRef}
+        className={styles.slideTrack}
+        style={{ minHeight: `${stageHeight}px` }}
+      >
+        {/* Outgoing cards gliding off one by one along the curved string */}
+        {outgoingItems.map((entry, idx) => (
+          <div
+            key={`out-${transition?.nonce}-${entry.key}`}
+            data-slide-role="outgoing"
+            className={styles.slidingCardWrap}
+            style={{ pointerEvents: "none", zIndex: 3 }}
+          >
+            <div
+              data-hanging-assembly="true"
+              className={styles.hangingCardAssembly}
+            >
+              <ConnectingLoopSvg
+                idSuffix={`${uidPrefix}-out-${transition?.nonce}-${idx}`}
+              />
+              <div className={styles.tagShadowWrap}>
+                <div className={styles.tagOuterFrame}>{entry.node}</div>
+              </div>
+            </div>
+          </div>
+        ))}
+
+        {/* Active / incoming cards */}
+        {activeItems.map((entry, idx) => (
+          <div
+            key={`act-${pageIndex}-${entry.key}`}
+            data-slide-role="active"
+            className={styles.slidingCardWrap}
+            style={{
+              zIndex: 4,
+              ...(equalCardHeight
+                ? ({ "--equal-card-h": `${equalCardHeight}px` } as React.CSSProperties)
+                : {}),
+            }}
+          >
+            <div
+              data-hanging-assembly="true"
+              className={styles.hangingCardAssembly}
+            >
+              <ConnectingLoopSvg
+                idSuffix={`${uidPrefix}-act-${pageIndex}-${idx}`}
+              />
+              <div className={styles.tagShadowWrap}>
+                <div className={styles.tagOuterFrame}>{entry.node}</div>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
