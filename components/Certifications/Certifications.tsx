@@ -70,7 +70,6 @@ const CARDS_PER_PAGE = 2;
 function useSectionPresence(threshold = 0.05) {
   const ref = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState(false);
-  const [enterCycle, setEnterCycle] = useState(0);
   const wasInViewRef = useRef(false);
 
   useEffect(() => {
@@ -81,7 +80,6 @@ function useSectionPresence(threshold = 0.05) {
         if (entry.isIntersecting && !wasInViewRef.current) {
           wasInViewRef.current = true;
           setInView(true);
-          setEnterCycle((c) => c + 1);
         } else if (!entry.isIntersecting && wasInViewRef.current) {
           wasInViewRef.current = false;
           setInView(false);
@@ -93,7 +91,7 @@ function useSectionPresence(threshold = 0.05) {
     return () => obs.disconnect();
   }, [threshold]);
 
-  return { ref, inView, enterCycle };
+  return { ref, inView };
 }
 
 function useColumnsPerRow() {
@@ -122,10 +120,9 @@ export default function Certifications({
   isAdmin?: boolean;
 }) {
   const uid = useId().replace(/:/g, "");
-  const { ref, inView: swingActive, enterCycle } = useSectionPresence(0.05);
+  const { ref, inView: swingActive } = useSectionPresence(0.05);
   const columnsPerRow = useColumnsPerRow();
   const [currentPage, setCurrentPage] = useState(0);
-  const [switchCycle, setSwitchCycle] = useState(0);
   const [certifications, setCertifications] = useState<CertificationItem[]>(
     DEFAULT_CERTIFICATIONS
   );
@@ -318,22 +315,18 @@ export default function Certifications({
   const safePage = Math.min(currentPage, totalPages - 1);
   const pageStart = safePage * CARDS_PER_PAGE;
   const visibleCerts = certifications.slice(pageStart, pageStart + CARDS_PER_PAGE);
-  const combinedSwingCycle = enterCycle + switchCycle;
 
   const handlePrevPage = () => {
     setCurrentPage((p) => (p - 1 + totalPages) % totalPages);
-    setSwitchCycle((c) => c + 1);
   };
 
   const handleNextPage = () => {
     setCurrentPage((p) => (p + 1) % totalPages);
-    setSwitchCycle((c) => c + 1);
   };
 
   const handleSelectPage = (pageIdx: number) => {
     if (pageIdx === safePage) return;
     setCurrentPage(pageIdx);
-    setSwitchCycle((c) => c + 1);
   };
 
   return (
@@ -388,7 +381,6 @@ export default function Certifications({
                       rowIndex={rowIdx}
                       columnsPerRow={columnsPerRow}
                       swingActive={swingActive}
-                      swingCycle={combinedSwingCycle}
                       isAdmin={isAdmin}
                       uidPrefix={`${uid}-p${safePage}`}
                     >

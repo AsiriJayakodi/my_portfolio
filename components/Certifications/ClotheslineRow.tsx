@@ -7,7 +7,6 @@ interface ClotheslineRowProps {
   rowIndex: number;
   columnsPerRow: number;
   swingActive: boolean;
-  swingCycle: number;
   isAdmin?: boolean;
   uidPrefix: string;
   children: React.ReactNode[];
@@ -158,14 +157,13 @@ function ConnectingLoopSvg({ idSuffix }: { idSuffix: string }) {
   );
 }
 
-const SWING_DURATIONS_MS = [1850, 1960, 1780];
-const SWING_DELAYS_MS = [0, 110, 210];
+const SWING_DURATIONS_MS = [2350, 2500, 2280];
+const SWING_DELAYS_MS = [0, 95, 185];
 
 export default function ClotheslineRow({
   rowIndex,
   columnsPerRow,
   swingActive,
-  swingCycle,
   isAdmin = false,
   uidPrefix,
   children,
@@ -238,7 +236,7 @@ export default function ClotheslineRow({
         className={`${styles.rowGrid} ${isSingleCentered ? styles.rowGridSingle : ""}`}
         style={{
           gridTemplateColumns: isSingleCentered
-            ? "minmax(0, 540px)"
+            ? "minmax(0, 376px)"
             : `repeat(${effectiveCols}, minmax(0, 1fr))`,
           paddingTop: `${Math.round(baseLineY + 28)}px`,
         }}
@@ -247,16 +245,18 @@ export default function ClotheslineRow({
           const curveDropPx = getCurveOffsetPx(colIdx, effectiveCols);
           const durationMs = SWING_DURATIONS_MS[colIdx % SWING_DURATIONS_MS.length];
           const delayMs =
-            SWING_DELAYS_MS[colIdx % SWING_DELAYS_MS.length] + rowIndex * 90;
+            SWING_DELAYS_MS[colIdx % SWING_DELAYS_MS.length] + rowIndex * 80;
 
           return (
             <div
               key={`${uidPrefix}-r${rowIndex}-c${colIdx}`}
-              className={styles.hangingSlot}
-              style={{ marginTop: `${curveDropPx}px` }}
+              className={`${styles.hangingSlot} ${styles.hangingSlotEnter}`}
+              style={{
+                marginTop: `${curveDropPx}px`,
+                animationDelay: `${colIdx * 70}ms`,
+              }}
             >
               <div
-                key={swingActive ? `swing-${swingCycle}` : "idle"}
                 className={`${styles.hangingCardAssembly} ${
                   swingActive ? styles.hangingCardSwinging : ""
                 }`}

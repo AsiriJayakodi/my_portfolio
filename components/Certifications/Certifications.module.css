@@ -17,8 +17,7 @@
   --card-paper-bottom-edge: rgba(0, 0, 0, 0.55);
   --card-tag-frame: rgba(255, 255, 255, 0.13);
   --card-tag-frame-hover: rgba(255, 255, 255, 0.28);
-  --card-tag-drop-shadow: drop-shadow(6px 16px 18px rgba(0, 0, 0, 0.68))
-    drop-shadow(2px 5px 7px rgba(0, 0, 0, 0.45));
+  --card-tag-drop-shadow: drop-shadow(4px 12px 15px rgba(0, 0, 0, 0.58));
 
   padding: 120px 0;
   background-color: transparent;
@@ -46,8 +45,7 @@
   --card-paper-bottom-edge: rgba(0, 0, 0, 0.12);
   --card-tag-frame: rgba(0, 0, 0, 0.16);
   --card-tag-frame-hover: rgba(0, 0, 0, 0.34);
-  --card-tag-drop-shadow: drop-shadow(5px 12px 14px rgba(0, 0, 0, 0.14))
-    drop-shadow(1px 4px 5px rgba(0, 0, 0, 0.08));
+  --card-tag-drop-shadow: drop-shadow(4px 10px 12px rgba(0, 0, 0, 0.14));
 }
 
 @media (max-width: 768px) {
@@ -147,6 +145,8 @@
 .clotheslineRow {
   position: relative;
   width: 100%;
+  max-width: 790px;
+  margin: 0 auto;
   transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1),
     transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -204,6 +204,19 @@
   min-width: 0;
 }
 
+.hangingSlotEnter {
+  animation: slotFadeIn 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes slotFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 .hangingCardAssembly {
   --loop-h: 28px;
   position: relative;
@@ -212,13 +225,13 @@
   flex-direction: column;
   /* Pivot directly from the knot on the shared curved clothesline */
   transform-origin: 50% calc(var(--loop-h) * -1);
-  transform: rotate(0deg);
+  transform: rotate3d(0, 0, 1, 0deg);
+  backface-visibility: hidden;
   will-change: transform;
 }
 
 .hangingCardSwinging {
   animation-name: clotheslineCardSwing;
-  animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
   animation-iteration-count: 1;
   animation-fill-mode: both;
 }
@@ -239,28 +252,35 @@
 
 @keyframes clotheslineCardSwing {
   0% {
-    transform: rotate(0deg);
+    transform: rotate3d(0, 0, 1, 0deg);
+    animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1);
   }
-  14% {
-    transform: rotate(-5.8deg);
+  18% {
+    transform: rotate3d(0, 0, 1, -5.2deg);
+    animation-timing-function: cubic-bezier(0.45, 0.05, 0.55, 0.95);
   }
-  32% {
-    transform: rotate(4.4deg);
+  38% {
+    transform: rotate3d(0, 0, 1, 3.8deg);
+    animation-timing-function: cubic-bezier(0.45, 0.05, 0.55, 0.95);
   }
-  50% {
-    transform: rotate(-2.9deg);
+  56% {
+    transform: rotate3d(0, 0, 1, -2.4deg);
+    animation-timing-function: cubic-bezier(0.45, 0.05, 0.55, 0.95);
   }
-  67% {
-    transform: rotate(1.7deg);
+  72% {
+    transform: rotate3d(0, 0, 1, 1.3deg);
+    animation-timing-function: cubic-bezier(0.45, 0.05, 0.55, 0.95);
   }
-  81% {
-    transform: rotate(-0.85deg);
+  85% {
+    transform: rotate3d(0, 0, 1, -0.55deg);
+    animation-timing-function: cubic-bezier(0.45, 0.05, 0.55, 0.95);
   }
-  92% {
-    transform: rotate(0.35deg);
+  94% {
+    transform: rotate3d(0, 0, 1, 0.18deg);
+    animation-timing-function: ease-out;
   }
   100% {
-    transform: rotate(0deg);
+    transform: rotate3d(0, 0, 1, 0deg);
   }
 }
 
@@ -269,6 +289,7 @@
   display: flex;
   flex-direction: column;
   filter: var(--card-tag-drop-shadow);
+  transform: translateZ(0);
   transition: filter 0.25s ease;
 }
 
@@ -338,7 +359,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hangingCardSwinging {
+  .hangingCardSwinging,
+  .hangingSlotEnter {
     animation: none;
   }
 
