@@ -1,9 +1,53 @@
 .certificationsSection {
+  --clothesline-stroke: rgba(205, 209, 218, 0.72);
+  --clothesline-highlight: rgba(245, 246, 250, 0.65);
+  --clothesline-shadow: rgba(0, 0, 0, 0.62);
+  --card-string-base: #b8bcc6;
+  --card-string-highlight: #f0f2f6;
+  --card-string-shadow: rgba(0, 0, 0, 0.58);
+  --card-hole-bg: #070709;
+  --card-paper-bg: linear-gradient(
+    162deg,
+    rgba(24, 25, 30, 0.95) 0%,
+    rgba(15, 16, 20, 0.97) 54%,
+    rgba(10, 11, 14, 0.99) 100%
+  );
+  --card-paper-top-edge: rgba(255, 255, 255, 0.14);
+  --card-paper-side-edge: rgba(255, 255, 255, 0.06);
+  --card-paper-bottom-edge: rgba(0, 0, 0, 0.55);
+  --card-tag-frame: rgba(255, 255, 255, 0.13);
+  --card-tag-frame-hover: rgba(255, 255, 255, 0.28);
+  --card-tag-drop-shadow: drop-shadow(6px 16px 18px rgba(0, 0, 0, 0.68))
+    drop-shadow(2px 5px 7px rgba(0, 0, 0, 0.45));
+
   padding: 120px 0;
   background-color: transparent;
   color: var(--text-primary);
   position: relative;
-  overflow: hidden;
+  overflow-x: clip;
+}
+
+:global([data-theme='light']) .certificationsSection {
+  --clothesline-stroke: rgba(63, 63, 70, 0.65);
+  --clothesline-highlight: rgba(161, 161, 170, 0.5);
+  --clothesline-shadow: rgba(0, 0, 0, 0.14);
+  --card-string-base: #3f3f46;
+  --card-string-highlight: #71717a;
+  --card-string-shadow: rgba(0, 0, 0, 0.22);
+  --card-hole-bg: #f0f0f2;
+  --card-paper-bg: linear-gradient(
+    162deg,
+    rgba(255, 255, 255, 0.98) 0%,
+    rgba(245, 245, 248, 0.98) 56%,
+    rgba(236, 236, 240, 0.99) 100%
+  );
+  --card-paper-top-edge: rgba(255, 255, 255, 0.95);
+  --card-paper-side-edge: rgba(255, 255, 255, 0.72);
+  --card-paper-bottom-edge: rgba(0, 0, 0, 0.12);
+  --card-tag-frame: rgba(0, 0, 0, 0.16);
+  --card-tag-frame-hover: rgba(0, 0, 0, 0.34);
+  --card-tag-drop-shadow: drop-shadow(5px 12px 14px rgba(0, 0, 0, 0.14))
+    drop-shadow(1px 4px 5px rgba(0, 0, 0, 0.08));
 }
 
 @media (max-width: 768px) {
@@ -88,105 +132,108 @@
   white-space: nowrap;
 }
 
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
-  column-gap: 28px;
-  row-gap: 64px;
-  padding-top: 48px;
+.clotheslineList {
+  display: flex;
+  flex-direction: column;
+  gap: 56px;
 }
 
 @media (max-width: 640px) {
-  .grid {
-    grid-template-columns: 1fr;
-    row-gap: 52px;
-    padding-top: 40px;
+  .clotheslineList {
+    gap: 44px;
   }
 }
 
-/* Full hanging card wrapper (strings + eyelet + full card move as one unit) */
-.hangingCardWrap {
-  --card-string-h: 44px;
-  --card-string-base: #b8bcc6;
-  --card-string-highlight: #f0f2f6;
-  --card-string-shadow: rgba(0, 0, 0, 0.58);
-  --card-hole-bg: #070709;
-  --card-paper-bg: linear-gradient(
-    162deg,
-    rgba(24, 25, 30, 0.94) 0%,
-    rgba(15, 16, 20, 0.96) 54%,
-    rgba(10, 11, 14, 0.98) 100%
-  );
-  --card-paper-top-edge: rgba(255, 255, 255, 0.14);
-  --card-paper-side-edge: rgba(255, 255, 255, 0.06);
-  --card-paper-bottom-edge: rgba(0, 0, 0, 0.55);
-  --card-paper-shadow:
-    8px 18px 34px -8px rgba(0, 0, 0, 0.78),
-    3px 7px 14px -2px rgba(0, 0, 0, 0.58);
-
+.clotheslineRow {
   position: relative;
+  width: 100%;
+  transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.clotheslineRowHidden {
+  opacity: 0;
+  transform: translateY(18px);
+}
+
+.clotheslineRowVisible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.clotheslineSvg {
+  position: absolute;
+  top: 0;
+  left: -16px;
+  width: calc(100% + 32px);
+  height: 46px;
+  pointer-events: none;
+  z-index: 2;
+  overflow: visible;
+  display: block;
+}
+
+@media (max-width: 640px) {
+  .clotheslineSvg {
+    left: -8px;
+    width: calc(100% + 16px);
+  }
+}
+
+.rowGrid {
+  display: grid;
+  column-gap: 28px;
+  align-items: stretch;
+  position: relative;
+  z-index: 3;
+}
+
+@media (max-width: 1024px) {
+  .rowGrid {
+    column-gap: 24px;
+  }
+}
+
+.hangingSlot {
   display: flex;
   flex-direction: column;
-  opacity: 0;
-  transition: opacity 0.5s ease;
-}
-
-:global([data-theme='light']) .hangingCardWrap {
-  --card-string-base: #3f3f46;
-  --card-string-highlight: #71717a;
-  --card-string-shadow: rgba(0, 0, 0, 0.22);
-  --card-hole-bg: #f0f0f2;
-  --card-paper-bg: linear-gradient(
-    162deg,
-    rgba(255, 255, 255, 0.97) 0%,
-    rgba(245, 245, 248, 0.97) 56%,
-    rgba(236, 236, 240, 0.98) 100%
-  );
-  --card-paper-top-edge: rgba(255, 255, 255, 0.95);
-  --card-paper-side-edge: rgba(255, 255, 255, 0.7);
-  --card-paper-bottom-edge: rgba(0, 0, 0, 0.12);
-  --card-paper-shadow:
-    7px 14px 28px -8px rgba(0, 0, 0, 0.18),
-    2px 5px 10px -2px rgba(0, 0, 0, 0.1);
-}
-
-.hangingCardVisible {
-  opacity: 1;
+  min-width: 0;
 }
 
 .hangingCardAssembly {
+  --loop-h: 28px;
   position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
-  transform-origin: 51% calc(var(--card-string-h) * -1);
+  /* Pivot directly from the knot on the shared curved clothesline */
+  transform-origin: 50% calc(var(--loop-h) * -1);
   transform: rotate(0deg);
   will-change: transform;
 }
 
 .hangingCardSwinging {
-  animation-name: fullCardHangingSwing;
-  animation-duration: 1.9s;
+  animation-name: clotheslineCardSwing;
   animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
   animation-iteration-count: 1;
   animation-fill-mode: both;
 }
 
-.hangingHardwareSvg {
+.connectingLoopSvg {
   position: absolute;
-  top: calc(var(--card-string-h) * -1);
+  top: calc(var(--loop-h) * -1 - 6px);
   left: 50%;
   transform: translateX(-50%);
-  width: 72px;
-  height: 78px;
+  width: 56px;
+  height: 64px;
   pointer-events: none;
   user-select: none;
-  z-index: 4;
+  z-index: 5;
   overflow: visible;
   display: block;
 }
 
-@keyframes fullCardHangingSwing {
+@keyframes clotheslineCardSwing {
   0% {
     transform: rotate(0deg);
   }
@@ -213,6 +260,36 @@
   }
 }
 
+.tagShadowWrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  filter: var(--card-tag-drop-shadow);
+  transition: filter 0.25s ease;
+}
+
+/* Chamfered hanging-tag outer 1px border frame */
+.tagOuterFrame {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 1px;
+  background: var(--card-tag-frame);
+  clip-path: polygon(
+    20px 0,
+    calc(100% - 20px) 0,
+    100% 20px,
+    100% 100%,
+    0 100%,
+    0 20px
+  );
+  transition: background-color 0.25s ease;
+}
+
+.tagOuterFrame:hover {
+  background: var(--card-tag-frame-hover);
+}
+
 .card {
   position: relative;
   flex: 1;
@@ -220,18 +297,20 @@
   flex-direction: column;
   justify-content: space-between;
   background: var(--card-paper-bg);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid var(--border-color);
-  border-radius: 0;
-  padding: 42px 26px 26px 26px;
+  clip-path: polygon(
+    19.5px 0,
+    calc(100% - 19.5px) 0,
+    100% 19.5px,
+    100% 100%,
+    0 100%,
+    0 19.5px
+  );
+  padding: 40px 26px 26px 26px;
   box-shadow:
     inset 0 1px 0 var(--card-paper-top-edge),
     inset 1px 0 0 var(--card-paper-side-edge),
     inset -1px 0 0 var(--card-paper-bottom-edge),
-    inset 0 -1px 0 var(--card-paper-bottom-edge),
-    var(--card-paper-shadow);
-  transition: border-color 0.25s ease, box-shadow 0.3s ease;
+    inset 0 -1px 0 var(--card-paper-bottom-edge);
   overflow: visible;
 }
 
@@ -241,33 +320,14 @@
   inset: 0;
   background: linear-gradient(
     140deg,
-    rgba(255, 255, 255, 0.04) 0%,
-    transparent 42%,
-    rgba(0, 0, 0, 0.08) 100%
+    rgba(255, 255, 255, 0.045) 0%,
+    transparent 44%,
+    rgba(0, 0, 0, 0.09) 100%
   );
   pointer-events: none;
 }
 
-.card:hover {
-  border-color: var(--border-hover);
-  box-shadow:
-    inset 0 1px 0 var(--card-paper-top-edge),
-    inset 1px 0 0 var(--card-paper-side-edge),
-    inset -1px 0 0 var(--card-paper-bottom-edge),
-    inset 0 -1px 0 var(--card-paper-bottom-edge),
-    10px 22px 42px -10px var(--shadow-color);
-}
-
 @media (max-width: 640px) {
-  .hangingCardWrap {
-    --card-string-h: 38px;
-  }
-
-  .hangingHardwareSvg {
-    width: 62px;
-    height: calc(62px * 78 / 72);
-  }
-
   .card {
     padding: 38px 20px 22px 20px;
   }
@@ -276,6 +336,15 @@
 @media (prefers-reduced-motion: reduce) {
   .hangingCardSwinging {
     animation: none;
+  }
+
+  .clotheslineRow {
+    transition: none;
+  }
+
+  .clotheslineRowHidden {
+    opacity: 1;
+    transform: none;
   }
 }
 
