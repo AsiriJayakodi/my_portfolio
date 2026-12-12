@@ -92,6 +92,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
   gap: 24px;
+  padding-top: 12px;
 }
 
 @media (max-width: 640px) {
@@ -118,7 +119,7 @@
     opacity 0.55s ease;
   opacity: 0;
   transform: translateY(20px);
-  overflow: hidden;
+  overflow: visible;
 }
 
 .card::before {
@@ -164,6 +165,19 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  padding-right: 54px;
+}
+
+@media (max-width: 768px) {
+  .cardMetaRow {
+    padding-right: 46px;
+  }
+}
+
+@media (max-width: 480px) {
+  .cardMetaRow {
+    padding-right: 42px;
+  }
 }
 
 .iconWrap {

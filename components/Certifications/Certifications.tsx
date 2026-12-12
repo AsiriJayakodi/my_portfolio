@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import styles from "./Certifications.module.css";
+import HangingPaperTag from "./HangingPaperTag";
 
 export interface CertificationItem {
   _id?: string;
@@ -322,6 +323,10 @@ export default function Certifications({
                 className={`${styles.card} ${visible || isAdmin ? styles.cardVisible : ""}`}
                 style={{ transitionDelay: `${Math.min(idx * 90, 360)}ms` }}
               >
+                <HangingPaperTag
+                  animate={visible}
+                  delayMs={Math.min(idx * 110, 330)}
+                />
                 <div className={styles.cardTop}>
                   <div className={styles.cardMetaRow}>
                     <div className={styles.iconWrap} aria-hidden="true">
