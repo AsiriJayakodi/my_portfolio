@@ -8,6 +8,7 @@ import Certifications from "@/components/Certifications/Certifications";
 import BlogArticle from "@/components/BlogArticle/BlogArticle";
 import Contact from "@/components/Contact/Contact";
 import FloatingBrandLogo from "@/components/FloatingBrandLogo/FloatingBrandLogo";
+import GsapPortfolioMotion from "@/components/GsapPortfolioMotion";
 import connectToDatabase from "@/lib/db";
 import Profile from "@/models/Profile";
 import SiteAsset from "@/models/SiteAsset";
@@ -50,6 +51,7 @@ export default async function Home() {
 
   return (
     <main>
+      <GsapPortfolioMotion />
       <FloatingBrandLogo initialLogoUrl={logoUrl} />
       <HeroAboutStage
         hero={<Hero isAdmin={false} initialHeroImageSrc={heroImageSrc} />}
