@@ -1,12 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import styles from "./Certifications.module.css";
+
+if (typeof window !== "undefined") {
+  gsap.registerPlugin(ScrollTrigger);
+}
 
 interface ClotheslineRowProps {
   rowIndex: number;
   columnsPerRow: number;
-  swingActive: boolean;
+  pageKey: string;
   isAdmin?: boolean;
   uidPrefix: string;
   children: React.ReactNode[];
@@ -14,13 +20,12 @@ interface ClotheslineRowProps {
 
 /**
  * Computes the exact Y offset (in px) on the shared quadratic Bezier clothesline
- * M 0 6 Q 600 46 1200 6 (height = 46px) for a column index in a 1, 2, or 3-col row.
+ * M 0 6 Q 600 46 1200 6 (height = 46px) for a column index in a 1 or 2-col row.
  * B_y(t) = 6 + 40 * 2 * t * (1 - t)
  */
 function getCurveOffsetPx(colIndex: number, columnsPerRow: number): number {
   const t = (colIndex + 0.5) / columnsPerRow;
   const yOnCurve = 6 + 80 * t * (1 - t);
-  // Normalize relative to outer card height so outer cards sit near 0px extra top offset
   const minT = 0.5 / columnsPerRow;
   const minY = 6 + 80 * minT * (1 - minT);
   return Math.round((yOnCurve - minY) * 10) / 10;
@@ -157,49 +162,148 @@ function ConnectingLoopSvg({ idSuffix }: { idSuffix: string }) {
   );
 }
 
-const SWING_DURATIONS_MS = [2350, 2500, 2280];
-const SWING_DELAYS_MS = [0, 95, 185];
-
 export default function ClotheslineRow({
   rowIndex,
   columnsPerRow,
-  swingActive,
+  pageKey,
   isAdmin = false,
   uidPrefix,
   children,
 }: ClotheslineRowProps) {
   const rowRef = useRef<HTMLDivElement>(null);
-  const [rowRevealed, setRowRevealed] = useState(rowIndex === 0 || isAdmin);
 
   useEffect(() => {
-    if (rowRevealed) return;
-    const el = rowRef.current;
-    if (!el) return;
-    const obs = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setRowRevealed(true);
-          obs.disconnect();
-        }
-      },
-      { threshold: 0.12 }
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, [rowRevealed]);
+    const rowEl = rowRef.current;
+    if (!rowEl) return;
 
-  // If a row only has 1 card, center it directly under the sag center (t = 0.5)
+    const mm = gsap.matchMedia();
+    let settleTimer: ReturnType<typeof setTimeout> | null = null;
+
+    mm.add("(prefers-reduced-motion: no-preference)", () => {
+      const assemblies = Array.from(
+        rowEl.querySelectorAll<HTMLElement>("[data-hanging-assembly='true']")
+      );
+      const slots = Array.from(
+        rowEl.querySelectorAll<HTMLElement>("[data-hanging-slot='true']")
+      );
+      if (assemblies.length === 0) return;
+
+      const triggerElasticSwing = (initialAngle: number) => {
+        if (settleTimer) {
+          clearTimeout(settleTimer);
+          settleTimer = null;
+        }
+        gsap.fromTo(
+          assemblies,
+          { rotation: initialAngle },
+          {
+            rotation: 0,
+            duration: 2.25,
+            ease: "elastic.out(1.04, 0.34)",
+            stagger: 0.09,
+            overwrite: "auto",
+            force3D: true,
+          }
+        );
+      };
+
+      // Smooth fade + gentle elastic hang-in whenever the page switches while visible
+      const rect = rowEl.getBoundingClientRect();
+      const currentlyVisible = rect.top < window.innerHeight && rect.bottom > 0;
+      if (currentlyVisible || isAdmin) {
+        gsap.fromTo(
+          slots,
+          { opacity: 0, y: 10 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.45,
+            ease: "power2.out",
+            stagger: 0.07,
+            overwrite: "auto",
+          }
+        );
+        if (!isAdmin) {
+          triggerElasticSwing(-5.2);
+        }
+      }
+
+      const st = ScrollTrigger.create({
+        trigger: rowEl,
+        start: "top 92%",
+        end: "bottom 8%",
+        onEnter: () => {
+          gsap.to(slots, {
+            opacity: 1,
+            y: 0,
+            duration: 0.45,
+            ease: "power2.out",
+            stagger: 0.07,
+            overwrite: "auto",
+          });
+          triggerElasticSwing(-5.6);
+        },
+        onEnterBack: () => {
+          triggerElasticSwing(5.6);
+        },
+        onUpdate: (self) => {
+          const vel = self.getVelocity();
+          if (Math.abs(vel) < 160) return;
+          const targetTilt = gsap.utils.clamp(-6.5, 6.5, -vel / 380);
+          gsap.to(assemblies, {
+            rotation: targetTilt,
+            duration: 0.28,
+            ease: "power2.out",
+            stagger: 0.04,
+            overwrite: "auto",
+            force3D: true,
+          });
+          if (settleTimer) clearTimeout(settleTimer);
+          settleTimer = setTimeout(() => {
+            gsap.to(assemblies, {
+              rotation: 0,
+              duration: 1.95,
+              ease: "elastic.out(1.02, 0.32)",
+              stagger: 0.07,
+              overwrite: "auto",
+              force3D: true,
+            });
+          }, 110);
+        },
+        onLeave: () => {
+          if (settleTimer) {
+            clearTimeout(settleTimer);
+            settleTimer = null;
+          }
+          gsap.set(assemblies, { rotation: 0 });
+        },
+        onLeaveBack: () => {
+          if (settleTimer) {
+            clearTimeout(settleTimer);
+            settleTimer = null;
+          }
+          gsap.set(assemblies, { rotation: 0 });
+        },
+      });
+
+      return () => {
+        if (settleTimer) clearTimeout(settleTimer);
+        st.kill();
+      };
+    });
+
+    return () => {
+      if (settleTimer) clearTimeout(settleTimer);
+      mm.revert();
+    };
+  }, [pageKey, isAdmin, children.length]);
+
   const isSingleCentered = children.length === 1;
   const effectiveCols = isSingleCentered ? 1 : columnsPerRow;
   const baseLineY = getAbsoluteCurveY(0, effectiveCols);
 
   return (
-    <div
-      ref={rowRef}
-      className={`${styles.clotheslineRow} ${
-        rowRevealed ? styles.clotheslineRowVisible : styles.clotheslineRowHidden
-      }`}
-    >
+    <div ref={rowRef} className={styles.clotheslineRow}>
       {/* Shared slightly curved horizontal clothesline */}
       <svg
         className={styles.clotheslineSvg}
@@ -243,31 +347,17 @@ export default function ClotheslineRow({
       >
         {children.map((cardContent, colIdx) => {
           const curveDropPx = getCurveOffsetPx(colIdx, effectiveCols);
-          const durationMs = SWING_DURATIONS_MS[colIdx % SWING_DURATIONS_MS.length];
-          const delayMs =
-            SWING_DELAYS_MS[colIdx % SWING_DELAYS_MS.length] + rowIndex * 80;
 
           return (
             <div
               key={`${uidPrefix}-r${rowIndex}-c${colIdx}`}
-              className={`${styles.hangingSlot} ${styles.hangingSlotEnter}`}
-              style={{
-                marginTop: `${curveDropPx}px`,
-                animationDelay: `${colIdx * 70}ms`,
-              }}
+              data-hanging-slot="true"
+              className={styles.hangingSlot}
+              style={{ marginTop: `${curveDropPx}px` }}
             >
               <div
-                className={`${styles.hangingCardAssembly} ${
-                  swingActive ? styles.hangingCardSwinging : ""
-                }`}
-                style={
-                  swingActive
-                    ? {
-                        animationDuration: `${durationMs}ms`,
-                        animationDelay: `${delayMs}ms`,
-                      }
-                    : undefined
-                }
+                data-hanging-assembly="true"
+                className={styles.hangingCardAssembly}
               >
                 <ConnectingLoopSvg idSuffix={`${uidPrefix}-${rowIndex}-${colIdx}`} />
                 <div className={styles.tagShadowWrap}>

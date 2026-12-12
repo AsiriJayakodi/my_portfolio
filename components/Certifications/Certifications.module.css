@@ -147,18 +147,6 @@
   width: 100%;
   max-width: 790px;
   margin: 0 auto;
-  transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.clotheslineRowHidden {
-  opacity: 0;
-  transform: translateY(18px);
-}
-
-.clotheslineRowVisible {
-  opacity: 1;
-  transform: translateY(0);
 }
 
 .clotheslineSvg {
@@ -204,19 +192,6 @@
   min-width: 0;
 }
 
-.hangingSlotEnter {
-  animation: slotFadeIn 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@keyframes slotFadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
 .hangingCardAssembly {
   --loop-h: 28px;
   position: relative;
@@ -225,15 +200,8 @@
   flex-direction: column;
   /* Pivot directly from the knot on the shared curved clothesline */
   transform-origin: 50% calc(var(--loop-h) * -1);
-  transform: rotate3d(0, 0, 1, 0deg);
   backface-visibility: hidden;
   will-change: transform;
-}
-
-.hangingCardSwinging {
-  animation-name: clotheslineCardSwing;
-  animation-iteration-count: 1;
-  animation-fill-mode: both;
 }
 
 .connectingLoopSvg {
@@ -248,40 +216,6 @@
   z-index: 5;
   overflow: visible;
   display: block;
-}
-
-@keyframes clotheslineCardSwing {
-  0% {
-    transform: rotate3d(0, 0, 1, 0deg);
-    animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1);
-  }
-  18% {
-    transform: rotate3d(0, 0, 1, -5.2deg);
-    animation-timing-function: cubic-bezier(0.45, 0.05, 0.55, 0.95);
-  }
-  38% {
-    transform: rotate3d(0, 0, 1, 3.8deg);
-    animation-timing-function: cubic-bezier(0.45, 0.05, 0.55, 0.95);
-  }
-  56% {
-    transform: rotate3d(0, 0, 1, -2.4deg);
-    animation-timing-function: cubic-bezier(0.45, 0.05, 0.55, 0.95);
-  }
-  72% {
-    transform: rotate3d(0, 0, 1, 1.3deg);
-    animation-timing-function: cubic-bezier(0.45, 0.05, 0.55, 0.95);
-  }
-  85% {
-    transform: rotate3d(0, 0, 1, -0.55deg);
-    animation-timing-function: cubic-bezier(0.45, 0.05, 0.55, 0.95);
-  }
-  94% {
-    transform: rotate3d(0, 0, 1, 0.18deg);
-    animation-timing-function: ease-out;
-  }
-  100% {
-    transform: rotate3d(0, 0, 1, 0deg);
-  }
 }
 
 .tagShadowWrap {
@@ -355,22 +289,6 @@
 @media (max-width: 640px) {
   .card {
     padding: 38px 20px 22px 20px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hangingCardSwinging,
-  .hangingSlotEnter {
-    animation: none;
-  }
-
-  .clotheslineRow {
-    transition: none;
-  }
-
-  .clotheslineRowHidden {
-    opacity: 1;
-    transform: none;
   }
 }
 

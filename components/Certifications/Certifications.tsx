@@ -67,33 +67,6 @@ export const DEFAULT_CERTIFICATIONS: CertificationItem[] = [
 
 const CARDS_PER_PAGE = 2;
 
-function useSectionPresence(threshold = 0.05) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [inView, setInView] = useState(false);
-  const wasInViewRef = useRef(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const obs = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting && !wasInViewRef.current) {
-          wasInViewRef.current = true;
-          setInView(true);
-        } else if (!entry.isIntersecting && wasInViewRef.current) {
-          wasInViewRef.current = false;
-          setInView(false);
-        }
-      },
-      { threshold }
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, [threshold]);
-
-  return { ref, inView };
-}
-
 function useColumnsPerRow() {
   const [columns, setColumns] = useState(2);
 
@@ -120,7 +93,6 @@ export default function Certifications({
   isAdmin?: boolean;
 }) {
   const uid = useId().replace(/:/g, "");
-  const { ref, inView: swingActive } = useSectionPresence(0.05);
   const columnsPerRow = useColumnsPerRow();
   const [currentPage, setCurrentPage] = useState(0);
   const [certifications, setCertifications] = useState<CertificationItem[]>(
@@ -332,7 +304,6 @@ export default function Certifications({
   return (
     <section
       id="certifications"
-      ref={ref}
       className={styles.certificationsSection}
       data-admin={isAdmin ? "true" : undefined}
     >
@@ -380,7 +351,7 @@ export default function Certifications({
                       key={`page-${safePage}-row-${rowIdx}-${columnsPerRow}`}
                       rowIndex={rowIdx}
                       columnsPerRow={columnsPerRow}
-                      swingActive={swingActive}
+                      pageKey={`p${safePage}-r${rowIdx}-c${columnsPerRow}`}
                       isAdmin={isAdmin}
                       uidPrefix={`${uid}-p${safePage}`}
                     >
