@@ -307,8 +307,8 @@ export default function ClotheslineStage({
     const { safeW, cardWidth, restTs } = getLayoutMetrics(stageWidth, slotCount);
     const dir = transition.direction; // +1 = Next (move left), -1 = Prev (move right)
 
-    const exitTargetT = dir === 1 ? -0.34 : 1.34;
-    const enterStartT = dir === 1 ? 1.34 : -0.34;
+    const exitTargetT = dir === 1 ? -0.26 : 1.26;
+    const enterStartT = dir === 1 ? 1.26 : -0.26;
 
     const exitingEl = trackEl.querySelector<HTMLElement>("[data-step-part='exiting']");
     const shiftingEl = trackEl.querySelector<HTMLElement>("[data-step-part='shifting']");
@@ -339,7 +339,7 @@ export default function ClotheslineStage({
       placeOnCurve(enteringEl, enterStartT);
       gsap.set(enteringEl, { opacity: 0 });
       const asm = enteringEl.querySelector<HTMLElement>("[data-hanging-assembly='true']");
-      if (asm) gsap.set(asm, { rotation: dir === 1 ? -6.8 : 6.8, force3D: true });
+      if (asm) gsap.set(asm, { rotation: dir === 1 ? -6.2 : 6.2, force3D: true });
     }
 
     const tl = gsap.timeline({
@@ -350,7 +350,7 @@ export default function ClotheslineStage({
     });
     activeTlRef.current = tl;
 
-    // 1. Single exiting card glides off along the curved wire
+    // 1. Single exiting card leads off along the curved wire
     if (exitingEl) {
       const startT = restTs[transition.exiting.fromSlot] ?? 0.5;
       const proxy = { t: startT };
@@ -360,8 +360,8 @@ export default function ClotheslineStage({
         proxy,
         {
           t: exitTargetT,
-          duration: 0.68,
-          ease: "power2.inOut",
+          duration: 0.78,
+          ease: "power3.inOut",
           onUpdate: () => placeOnCurve(exitingEl, proxy.t),
         },
         0
@@ -371,8 +371,8 @@ export default function ClotheslineStage({
         tl.to(
           asm,
           {
-            rotation: dir === 1 ? 7.2 : -7.2,
-            duration: 0.34,
+            rotation: dir === 1 ? 6.8 : -6.8,
+            duration: 0.36,
             ease: "power2.out",
             force3D: true,
           },
@@ -387,11 +387,11 @@ export default function ClotheslineStage({
           duration: 0.24,
           ease: "power1.in",
         },
-        0.42
+        0.48
       );
     }
 
-    // 2. Remaining card shifts smoothly along the curved wire to the adjacent slot
+    // 2. Remaining card follows cleanly along the curved wire to the adjacent slot
     if (shiftingEl && transition.shifting) {
       const startT = restTs[transition.shifting.fromSlot] ?? 0.5;
       const endT = restTs[transition.shifting.toSlot] ?? 0.5;
@@ -402,23 +402,23 @@ export default function ClotheslineStage({
         proxy,
         {
           t: endT,
-          duration: 0.72,
+          duration: 0.78,
           ease: "power3.inOut",
           onUpdate: () => placeOnCurve(shiftingEl, proxy.t),
         },
-        0.04
+        0.05
       );
 
       if (asm) {
         tl.to(
           asm,
           {
-            rotation: dir === 1 ? 5.0 : -5.0,
-            duration: 0.24,
+            rotation: dir === 1 ? 4.8 : -4.8,
+            duration: 0.26,
             ease: "power2.out",
             force3D: true,
           },
-          0.04
+          0.08
         );
         tl.to(
           asm,
@@ -428,12 +428,12 @@ export default function ClotheslineStage({
             ease: "elastic.out(1.03, 0.34)",
             force3D: true,
           },
-          0.32
+          0.44
         );
       }
     }
 
-    // 3. Single entering card glides in smoothly from the opposite end of the curved wire
+    // 3. Single entering card glides in cleanly behind the shifting card with zero overlap
     if (enteringEl) {
       const endT = restTs[transition.entering.toSlot] ?? 0.5;
       const proxy = { t: enterStartT };
@@ -443,8 +443,8 @@ export default function ClotheslineStage({
         proxy,
         {
           t: endT,
-          duration: 0.8,
-          ease: "power3.out",
+          duration: 0.78,
+          ease: "power3.inOut",
           onUpdate: () => placeOnCurve(enteringEl, proxy.t),
         },
         0.1
@@ -454,10 +454,10 @@ export default function ClotheslineStage({
         enteringEl,
         {
           opacity: 1,
-          duration: 0.28,
+          duration: 0.26,
           ease: "power2.out",
         },
-        0.14
+        0.18
       );
 
       if (asm) {
@@ -465,11 +465,11 @@ export default function ClotheslineStage({
           asm,
           {
             rotation: 0,
-            duration: 2.0,
+            duration: 1.95,
             ease: "elastic.out(1.04, 0.34)",
             force3D: true,
           },
-          0.34
+          0.48
         );
       }
     }
