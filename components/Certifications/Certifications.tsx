@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   Award,
   Building2,
@@ -14,7 +14,126 @@ import {
   X,
 } from "lucide-react";
 import styles from "./Certifications.module.css";
-import HangingPaperTag from "./HangingPaperTag";
+
+function CardHangingStrings({ idSuffix }: { idSuffix: string }) {
+  const outerGradId = `cert-eyelet-outer-${idSuffix}`;
+  const innerGradId = `cert-eyelet-inner-${idSuffix}`;
+
+  return (
+    <svg
+      className={styles.hangingHardwareSvg}
+      viewBox="0 0 72 78"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={outerGradId} x1="28" y1="49" x2="44" y2="66" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#f2f3f7" />
+          <stop offset="30%" stopColor="#a7aab5" />
+          <stop offset="68%" stopColor="#484b54" />
+          <stop offset="100%" stopColor="#cccfd8" />
+        </linearGradient>
+        <linearGradient id={innerGradId} x1="42" y1="64" x2="30" y2="51" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#d8dae2" />
+          <stop offset="50%" stopColor="#3c3f47" />
+          <stop offset="100%" stopColor="#18191e" />
+        </linearGradient>
+      </defs>
+
+      {/* Subtle shadow behind metallic eyelet */}
+      <circle cx="36.8" cy="59.4" r="8.2" fill="rgba(0, 0, 0, 0.38)" />
+
+      {/* Circular metallic eyelet near top edge of the card (y = 44 is card top edge) */}
+      <circle
+        cx="36"
+        cy="58"
+        r="7.9"
+        fill={`url(#${outerGradId})`}
+        stroke="rgba(255, 255, 255, 0.28)"
+        strokeWidth="0.6"
+      />
+      <circle cx="36" cy="58" r="5.3" fill={`url(#${innerGradId})`} />
+      <circle cx="36" cy="58" r="3.7" fill="var(--card-hole-bg)" />
+
+      {/* Crisp metallic specular highlight on upper-left rim */}
+      <path
+        d="M 30.3 55.0 A 6.4 6.4 0 0 1 38.4 51.7"
+        stroke="rgba(255, 255, 255, 0.78)"
+        strokeWidth="1.05"
+        strokeLinecap="round"
+      />
+
+      {/* Soft string shadows */}
+      <path
+        d="M 34.4 57.5 C 32.3 52.4, 31.8 47.6, 33.4 42.8 C 35.4 34.6, 41.8 22.4, 41.2 3.2"
+        stroke="var(--card-string-shadow)"
+        strokeWidth="3.2"
+        strokeLinecap="round"
+        transform="translate(1.6, 1.8)"
+      />
+      <path
+        d="M 37.3 57.5 C 36.2 52.2, 36.0 47.6, 37.3 42.8 C 39.8 34.8, 48.6 27.2, 52.2 12.6"
+        stroke="var(--card-string-shadow)"
+        strokeWidth="3.1"
+        strokeLinecap="round"
+        transform="translate(1.6, 1.8)"
+      />
+
+      {/* Left taller slightly curved hanging string */}
+      <path
+        d="M 34.4 57.2 C 32.3 52.1, 31.8 47.3, 33.4 42.5 C 35.4 34.3, 41.8 22.1, 41.2 2.8"
+        stroke="var(--card-string-base)"
+        strokeWidth="2.9"
+        strokeLinecap="round"
+      />
+      <path
+        d="M 34.4 57.2 C 32.3 52.1, 31.8 47.3, 33.4 42.5 C 35.4 34.3, 41.8 22.1, 41.2 2.8"
+        stroke="var(--card-string-highlight)"
+        strokeWidth="1.2"
+        strokeDasharray="2.2 2.5"
+        strokeLinecap="round"
+      />
+
+      {/* Right shorter slightly curved hanging string */}
+      <path
+        d="M 37.3 57.2 C 36.2 51.9, 36.0 47.3, 37.3 42.5 C 39.8 34.5, 48.6 26.9, 52.2 12.2"
+        stroke="var(--card-string-base)"
+        strokeWidth="2.8"
+        strokeLinecap="round"
+      />
+      <path
+        d="M 37.3 57.2 C 36.2 51.9, 36.0 47.3, 37.3 42.5 C 39.8 34.5, 48.6 26.9, 52.2 12.2"
+        stroke="var(--card-string-highlight)"
+        strokeWidth="1.2"
+        strokeDasharray="2.2 2.5"
+        strokeLinecap="round"
+      />
+
+      {/* Small horizontal hitch knot at the top edge of the card (y = 44) */}
+      <path
+        d="M 29.2 44.2 Q 35.0 41.6 41.0 44.6"
+        stroke="var(--card-string-shadow)"
+        strokeWidth="3.2"
+        strokeLinecap="round"
+        transform="translate(0.6, 1.3)"
+      />
+      <path
+        d="M 29.2 43.8 Q 35.0 41.2 41.0 44.2"
+        stroke="var(--card-string-base)"
+        strokeWidth="2.9"
+        strokeLinecap="round"
+      />
+      <path
+        d="M 30.0 43.6 Q 35.0 41.4 40.2 44.0"
+        stroke="var(--card-string-highlight)"
+        strokeWidth="1.1"
+        strokeDasharray="2.0 2.3"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
 
 export interface CertificationItem {
   _id?: string;
@@ -91,6 +210,7 @@ export default function Certifications({
 }: {
   isAdmin?: boolean;
 }) {
+  const uid = useId().replace(/:/g, "");
   const { ref, visible } = useInView(0.1);
   const [certifications, setCertifications] = useState<CertificationItem[]>(
     DEFAULT_CERTIFICATIONS
@@ -318,16 +438,18 @@ export default function Certifications({
         ) : (
           <div className={styles.grid}>
             {certifications.map((cert, idx) => (
-              <article
+              <div
                 key={cert._id || `${cert.title}-${idx}`}
-                className={`${styles.card} ${visible || isAdmin ? styles.cardVisible : ""}`}
+                className={`${styles.hangingCardWrap} ${visible || isAdmin ? styles.hangingCardVisible : ""}`}
                 style={{ transitionDelay: `${Math.min(idx * 90, 360)}ms` }}
               >
-                <HangingPaperTag
-                  animate={visible}
-                  delayMs={Math.min(idx * 110, 330)}
-                />
-                <div className={styles.cardTop}>
+                <div
+                  className={`${styles.hangingCardAssembly} ${visible ? styles.hangingCardSwinging : ""}`}
+                  style={visible && idx > 0 ? { animationDelay: `${Math.min(idx * 120, 360)}ms` } : undefined}
+                >
+                  <CardHangingStrings idSuffix={`${uid}-${idx}`} />
+                  <article className={styles.card}>
+                    <div className={styles.cardTop}>
                   <div className={styles.cardMetaRow}>
                     <div className={styles.iconWrap} aria-hidden="true">
                       <Award size={18} />
@@ -442,7 +564,9 @@ export default function Certifications({
                     )}
                   </div>
                 </div>
-              </article>
+                  </article>
+                </div>
+              </div>
             ))}
           </div>
         )}

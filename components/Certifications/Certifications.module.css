@@ -91,67 +91,192 @@
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
-  gap: 24px;
-  padding-top: 12px;
+  column-gap: 28px;
+  row-gap: 64px;
+  padding-top: 48px;
 }
 
 @media (max-width: 640px) {
   .grid {
     grid-template-columns: 1fr;
-    gap: 18px;
+    row-gap: 52px;
+    padding-top: 40px;
+  }
+}
+
+/* Full hanging card wrapper (strings + eyelet + full card move as one unit) */
+.hangingCardWrap {
+  --card-string-h: 44px;
+  --card-string-base: #b8bcc6;
+  --card-string-highlight: #f0f2f6;
+  --card-string-shadow: rgba(0, 0, 0, 0.58);
+  --card-hole-bg: #070709;
+  --card-paper-bg: linear-gradient(
+    162deg,
+    rgba(24, 25, 30, 0.94) 0%,
+    rgba(15, 16, 20, 0.96) 54%,
+    rgba(10, 11, 14, 0.98) 100%
+  );
+  --card-paper-top-edge: rgba(255, 255, 255, 0.14);
+  --card-paper-side-edge: rgba(255, 255, 255, 0.06);
+  --card-paper-bottom-edge: rgba(0, 0, 0, 0.55);
+  --card-paper-shadow:
+    8px 18px 34px -8px rgba(0, 0, 0, 0.78),
+    3px 7px 14px -2px rgba(0, 0, 0, 0.58);
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+
+:global([data-theme='light']) .hangingCardWrap {
+  --card-string-base: #3f3f46;
+  --card-string-highlight: #71717a;
+  --card-string-shadow: rgba(0, 0, 0, 0.22);
+  --card-hole-bg: #f0f0f2;
+  --card-paper-bg: linear-gradient(
+    162deg,
+    rgba(255, 255, 255, 0.97) 0%,
+    rgba(245, 245, 248, 0.97) 56%,
+    rgba(236, 236, 240, 0.98) 100%
+  );
+  --card-paper-top-edge: rgba(255, 255, 255, 0.95);
+  --card-paper-side-edge: rgba(255, 255, 255, 0.7);
+  --card-paper-bottom-edge: rgba(0, 0, 0, 0.12);
+  --card-paper-shadow:
+    7px 14px 28px -8px rgba(0, 0, 0, 0.18),
+    2px 5px 10px -2px rgba(0, 0, 0, 0.1);
+}
+
+.hangingCardVisible {
+  opacity: 1;
+}
+
+.hangingCardAssembly {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  transform-origin: 51% calc(var(--card-string-h) * -1);
+  transform: rotate(0deg);
+  will-change: transform;
+}
+
+.hangingCardSwinging {
+  animation-name: fullCardHangingSwing;
+  animation-duration: 1.9s;
+  animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  animation-iteration-count: 1;
+  animation-fill-mode: both;
+}
+
+.hangingHardwareSvg {
+  position: absolute;
+  top: calc(var(--card-string-h) * -1);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 72px;
+  height: 78px;
+  pointer-events: none;
+  user-select: none;
+  z-index: 4;
+  overflow: visible;
+  display: block;
+}
+
+@keyframes fullCardHangingSwing {
+  0% {
+    transform: rotate(0deg);
+  }
+  14% {
+    transform: rotate(-5.8deg);
+  }
+  32% {
+    transform: rotate(4.4deg);
+  }
+  50% {
+    transform: rotate(-2.9deg);
+  }
+  67% {
+    transform: rotate(1.7deg);
+  }
+  81% {
+    transform: rotate(-0.85deg);
+  }
+  92% {
+    transform: rotate(0.35deg);
+  }
+  100% {
+    transform: rotate(0deg);
   }
 }
 
 .card {
   position: relative;
+  flex: 1;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  background: var(--glass-bg);
+  background: var(--card-paper-bg);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--border-color);
-  border-radius: 16px;
-  padding: 26px;
-  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.25s ease,
-    box-shadow 0.3s ease,
-    opacity 0.55s ease;
-  opacity: 0;
-  transform: translateY(20px);
+  border-radius: 0;
+  padding: 42px 26px 26px 26px;
+  box-shadow:
+    inset 0 1px 0 var(--card-paper-top-edge),
+    inset 1px 0 0 var(--card-paper-side-edge),
+    inset -1px 0 0 var(--card-paper-bottom-edge),
+    inset 0 -1px 0 var(--card-paper-bottom-edge),
+    var(--card-paper-shadow);
+  transition: border-color 0.25s ease, box-shadow 0.3s ease;
   overflow: visible;
 }
 
 .card::before {
   content: '';
   position: absolute;
-  top: 0;
-  left: 24px;
-  right: 24px;
-  height: 1px;
+  inset: 0;
   background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(var(--accent-rgb), 0.22),
-    transparent
+    140deg,
+    rgba(255, 255, 255, 0.04) 0%,
+    transparent 42%,
+    rgba(0, 0, 0, 0.08) 100%
   );
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
-
-.cardVisible {
-  opacity: 1;
-  transform: translateY(0);
+  pointer-events: none;
 }
 
 .card:hover {
-  transform: translateY(-4px);
   border-color: var(--border-hover);
-  box-shadow: 0 18px 40px -20px var(--shadow-color);
+  box-shadow:
+    inset 0 1px 0 var(--card-paper-top-edge),
+    inset 1px 0 0 var(--card-paper-side-edge),
+    inset -1px 0 0 var(--card-paper-bottom-edge),
+    inset 0 -1px 0 var(--card-paper-bottom-edge),
+    10px 22px 42px -10px var(--shadow-color);
 }
 
-.card:hover::before {
-  opacity: 1;
+@media (max-width: 640px) {
+  .hangingCardWrap {
+    --card-string-h: 38px;
+  }
+
+  .hangingHardwareSvg {
+    width: 62px;
+    height: calc(62px * 78 / 72);
+  }
+
+  .card {
+    padding: 38px 20px 22px 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hangingCardSwinging {
+    animation: none;
+  }
 }
 
 .cardTop {
@@ -165,19 +290,6 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-right: 54px;
-}
-
-@media (max-width: 768px) {
-  .cardMetaRow {
-    padding-right: 46px;
-  }
-}
-
-@media (max-width: 480px) {
-  .cardMetaRow {
-    padding-right: 42px;
-  }
 }
 
 .iconWrap {
