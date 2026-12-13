@@ -2,15 +2,12 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
-  Award,
   Building2,
+  Calendar,
   ChevronLeft,
   ChevronRight,
-  ExternalLink,
-  Eye,
   Pencil,
   Plus,
-  ShieldCheck,
   Trash2,
   Upload,
   X,
@@ -35,6 +32,75 @@ export interface CertificationItem {
   displayOrder?: number;
 }
 
+const MONTH_OPTIONS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+] as const;
+
+const MONTH_ABBR_MAP: Record<string, string> = {
+  jan: "January",
+  january: "January",
+  feb: "February",
+  february: "February",
+  mar: "March",
+  march: "March",
+  apr: "April",
+  april: "April",
+  may: "May",
+  jun: "June",
+  june: "June",
+  jul: "July",
+  july: "July",
+  aug: "August",
+  august: "August",
+  sep: "September",
+  sept: "September",
+  september: "September",
+  oct: "October",
+  october: "October",
+  nov: "November",
+  november: "November",
+  dec: "December",
+  december: "December",
+};
+
+function parseIssueDate(raw?: string): { month: string; year: string } {
+  const cleaned = (raw || "").trim();
+  if (!cleaned) return { month: "", year: "" };
+  const yearMatch = cleaned.match(/\b(19|20)\d{2}\b/);
+  const year = yearMatch ? yearMatch[0] : "";
+  const tokens = cleaned
+    .replace(/[^a-zA-Z\s]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+  let month = "";
+  for (const token of tokens) {
+    const mapped = MONTH_ABBR_MAP[token.toLowerCase()];
+    if (mapped) {
+      month = mapped;
+      break;
+    }
+  }
+  return { month, year: year || (!month ? cleaned : "") };
+}
+
+function formatIssueDate(month: string, year: string): string {
+  const m = month.trim();
+  const y = year.trim();
+  if (m && y) return `${m} ${y}`;
+  return m || y;
+}
+
 export const DEFAULT_CERTIFICATIONS: CertificationItem[] = [
   {
     _id: "seed-cert-1",
@@ -43,7 +109,6 @@ export const DEFAULT_CERTIFICATIONS: CertificationItem[] = [
     issueDate: "2024",
     description:
       "Comprehensive training in modern full-stack web design, responsive UI engineering, and server-side fundamentals.",
-    skills: ["HTML5", "CSS3", "JavaScript", "Web Engineering"],
     displayOrder: 1,
   },
   {
@@ -53,7 +118,6 @@ export const DEFAULT_CERTIFICATIONS: CertificationItem[] = [
     issueDate: "2023",
     description:
       "Hands-on certification covering office automation, productivity workflows, and core computing operations.",
-    skills: ["IT Fundamentals", "Productivity Systems"],
     displayOrder: 2,
   },
   {
@@ -63,7 +127,6 @@ export const DEFAULT_CERTIFICATIONS: CertificationItem[] = [
     issueDate: "2023",
     description:
       "Foundational web development certificate focused on semantic markup, CSS layout systems, and interactive interfaces.",
-    skills: ["HTML", "CSS", "UI Design"],
     displayOrder: 3,
   },
 ];
@@ -97,7 +160,10 @@ export default function Certifications({
   const [certifications, setCertifications] = useState<CertificationItem[]>(
     DEFAULT_CERTIFICATIONS
   );
-  const [previewCert, setPreviewCert] = useState<CertificationItem | null>(null);
+
+  // Inline expanded certificate keys (per card)
+  const [expandedKeys, setExpandedKeys] = useState<Record<string, boolean>>({});
+  const [layoutVersion, setLayoutVersion] = useState(0);
 
   // Admin modal state
   const [showModal, setShowModal] = useState(false);
@@ -106,13 +172,10 @@ export default function Certifications({
   const [formError, setFormError] = useState("");
   const [formTitle, setFormTitle] = useState("");
   const [formIssuer, setFormIssuer] = useState("");
-  const [formIssueDate, setFormIssueDate] = useState("");
-  const [formExpiryDate, setFormExpiryDate] = useState("");
-  const [formCredentialId, setFormCredentialId] = useState("");
-  const [formCredentialUrl, setFormCredentialUrl] = useState("");
+  const [formIssueMonth, setFormIssueMonth] = useState("");
+  const [formIssueYear, setFormIssueYear] = useState("");
   const [formImageUrl, setFormImageUrl] = useState("");
   const [formDescription, setFormDescription] = useState("");
-  const [formSkills, setFormSkills] = useState("");
   const [formDisplayOrder, setFormDisplayOrder] = useState("0");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -148,29 +211,33 @@ export default function Certifications({
   }, []);
 
   useEffect(() => {
-    if (!previewCert && !showModal) return;
+    if (!showModal) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setPreviewCert(null);
         setShowModal(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [previewCert, showModal]);
+  }, [showModal]);
+
+  const toggleExpanded = useCallback((entryKey: string) => {
+    setExpandedKeys((prev) => ({
+      ...prev,
+      [entryKey]: !prev[entryKey],
+    }));
+    setLayoutVersion((v) => v + 1);
+  }, []);
 
   const openCreateModal = () => {
     setEditingCert(null);
     setFormError("");
     setFormTitle("");
     setFormIssuer("");
-    setFormIssueDate("");
-    setFormExpiryDate("");
-    setFormCredentialId("");
-    setFormCredentialUrl("");
+    setFormIssueMonth("");
+    setFormIssueYear("");
     setFormImageUrl("");
     setFormDescription("");
-    setFormSkills("");
     setFormDisplayOrder(String(certifications.length + 1));
     setShowModal(true);
   };
@@ -180,13 +247,11 @@ export default function Certifications({
     setFormError("");
     setFormTitle(cert.title || "");
     setFormIssuer(cert.issuer || "");
-    setFormIssueDate(cert.issueDate || "");
-    setFormExpiryDate(cert.expiryDate || "");
-    setFormCredentialId(cert.credentialId || "");
-    setFormCredentialUrl(cert.credentialUrl || "");
+    const parsed = parseIssueDate(cert.issueDate);
+    setFormIssueMonth(parsed.month);
+    setFormIssueYear(parsed.year);
     setFormImageUrl(cert.imageUrl || "");
     setFormDescription(cert.description || "");
-    setFormSkills((cert.skills || []).join(", "));
     setFormDisplayOrder(String(cert.displayOrder ?? 0));
     setShowModal(true);
   };
@@ -215,7 +280,7 @@ export default function Certifications({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formTitle.trim() || !formIssuer.trim()) {
-      setFormError("Title and Issuing Organization are required.");
+      setFormError("Topic and Institute are required.");
       return;
     }
 
@@ -225,21 +290,20 @@ export default function Certifications({
     const payload = {
       title: formTitle.trim(),
       issuer: formIssuer.trim(),
-      issueDate: formIssueDate.trim(),
-      expiryDate: formExpiryDate.trim(),
-      credentialId: formCredentialId.trim(),
-      credentialUrl: formCredentialUrl.trim(),
+      issueDate: formatIssueDate(formIssueMonth, formIssueYear),
+      expiryDate: "",
+      credentialId: "",
+      credentialUrl: "",
       imageUrl: formImageUrl.trim(),
       description: formDescription.trim(),
-      skills: formSkills
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean),
+      skills: [],
       displayOrder: Number(formDisplayOrder) || 0,
     };
 
     try {
-      const isUpdate = Boolean(editingCert?._id && !editingCert._id.startsWith("seed-"));
+      const isUpdate = Boolean(
+        editingCert?._id && !editingCert._id.startsWith("seed-")
+      );
       const url = isUpdate
         ? `/api/certifications/${editingCert!._id}`
         : "/api/certifications";
@@ -285,72 +349,51 @@ export default function Certifications({
   const totalCerts = certifications.length;
   const visibleCount = Math.min(windowSize, totalCerts);
   const canStep = totalCerts > visibleCount;
-  const safeStart = totalCerts > 0 ? ((startIndex % totalCerts) + totalCerts) % totalCerts : 0;
+  const safeStart =
+    totalCerts > 0 ? ((startIndex % totalCerts) + totalCerts) % totalCerts : 0;
 
   const buildEntryForIndex = useCallback(
-    (certIdx: number): SlidingCardEntry => {
+    (certIdx: number, forceCollapsed = false): SlidingCardEntry => {
       const cert = certifications[certIdx];
       const entryKey = cert._id || `${cert.title}-${certIdx}`;
+      const hasImage = Boolean(cert.imageUrl?.trim());
+      const isExpanded = !forceCollapsed && hasImage && Boolean(expandedKeys[entryKey]);
+
       return {
         key: entryKey,
         node: (
-          <article className={styles.card}>
+          <article
+            className={styles.card}
+            data-cert-expanded={isExpanded ? "true" : "false"}
+          >
             <div className={styles.cardTop}>
               <div className={styles.cardMetaRow}>
-                <div className={styles.iconWrap} aria-hidden="true">
-                  <Award size={18} />
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                  {cert.issueDate && (
-                    <span className={styles.datePill}>
-                      {cert.issueDate}
-                      {cert.expiryDate ? ` — ${cert.expiryDate}` : ""}
-                    </span>
-                  )}
-                  <span className={styles.indexTag}>
-                    {String(certIdx + 1).padStart(2, "0")}
-                  </span>
-                  {isAdmin && (
-                    <div className={styles.adminCardActions}>
-                      <button
-                        type="button"
-                        className={styles.adminIconBtn}
-                        onClick={() => openEditModal(cert)}
-                        aria-label={`Edit ${cert.title}`}
-                        title="Edit certification"
-                      >
-                        <Pencil size={13} />
-                      </button>
-                      <button
-                        type="button"
-                        className={`${styles.adminIconBtn} ${styles.adminDeleteBtn}`}
-                        onClick={() => handleDelete(cert)}
-                        aria-label={`Delete ${cert.title}`}
-                        title="Delete certification"
-                      >
-                        <Trash2 size={13} />
-                      </button>
-                    </div>
-                  )}
-                </div>
+                <span className={styles.indexTag}>
+                  {String(certIdx + 1).padStart(2, "0")}
+                </span>
+                {isAdmin && (
+                  <div className={styles.adminCardActions}>
+                    <button
+                      type="button"
+                      className={styles.adminIconBtn}
+                      onClick={() => openEditModal(cert)}
+                      aria-label={`Edit ${cert.title}`}
+                      title="Edit certification"
+                    >
+                      <Pencil size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      className={`${styles.adminIconBtn} ${styles.adminDeleteBtn}`}
+                      onClick={() => handleDelete(cert)}
+                      aria-label={`Delete ${cert.title}`}
+                      title="Delete certification"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                )}
               </div>
-
-              {cert.imageUrl && (
-                <button
-                  type="button"
-                  className={styles.certThumbWrap}
-                  onClick={() => setPreviewCert(cert)}
-                  aria-label={`Preview certificate for ${cert.title}`}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={cert.imageUrl}
-                    alt={cert.title}
-                    className={styles.certThumb}
-                    loading="lazy"
-                  />
-                </button>
-              )}
 
               <h3 className={styles.cardTitle}>{cert.title}</h3>
 
@@ -363,57 +406,62 @@ export default function Certifications({
                 <p className={styles.description}>{cert.description}</p>
               )}
 
-              {cert.credentialId && (
-                <div className={styles.credentialId}>ID: {cert.credentialId}</div>
-              )}
-
-              {cert.skills && cert.skills.length > 0 && (
-                <div className={styles.skillsRow}>
-                  {cert.skills.map((skill) => (
-                    <span key={skill} className={styles.skillChip}>
-                      {skill}
-                    </span>
-                  ))}
+              {cert.issueDate && (
+                <div className={styles.dateBelow}>
+                  <Calendar size={13} aria-hidden="true" />
+                  <span>{cert.issueDate}</span>
                 </div>
               )}
             </div>
 
-            <div className={styles.cardFooter}>
-              <span className={styles.verifiedNote}>
-                <ShieldCheck size={14} aria-hidden="true" />
-                <span>Verified</span>
-              </span>
+            {hasImage && (
+              <div>
+                <div
+                  data-inline-cert-reveal="true"
+                  className={`${styles.inlineCertReveal} ${
+                    isExpanded ? styles.inlineCertRevealOpen : ""
+                  }`}
+                  aria-hidden={!isExpanded}
+                >
+                  <div className={styles.inlineCertInner}>
+                    <div className={styles.inlineCertFrame}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={cert.imageUrl}
+                        alt={cert.title}
+                        className={styles.certThumb}
+                        loading="lazy"
+                      />
+                    </div>
+                  </div>
+                </div>
 
-              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                {cert.imageUrl && (
+                <div className={styles.expandToggleWrap}>
                   <button
                     type="button"
-                    className={styles.verifyLink}
-                    onClick={() => setPreviewCert(cert)}
+                    className={`${styles.expandToggleBtn} ${
+                      isExpanded ? styles.expandToggleBtnOpen : ""
+                    }`}
+                    onClick={() => toggleExpanded(entryKey)}
+                    aria-expanded={isExpanded}
+                    aria-label={
+                      isExpanded
+                        ? `Close certificate for ${cert.title}`
+                        : `View certificate for ${cert.title}`
+                    }
+                    title={isExpanded ? "Close certificate" : "View certificate"}
                   >
-                    <Eye size={13} />
-                    <span>Preview</span>
+                    <Plus size={16} className={styles.expandToggleIcon} />
                   </button>
-                )}
-                {cert.credentialUrl && (
-                  <a
-                    href={cert.credentialUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={styles.verifyLink}
-                  >
-                    <span>Verify</span>
-                    <ExternalLink size={13} />
-                  </a>
-                )}
+                </div>
               </div>
-            </div>
+            )}
           </article>
         ),
       };
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [certifications, isAdmin]
+    [certifications, isAdmin, expandedKeys, toggleExpanded]
   );
 
   const activeEntries: SlidingCardEntry[] = Array.from(
@@ -428,6 +476,10 @@ export default function Certifications({
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+    // Collapse any open inline certificate before sliding along the wire
+    setExpandedKeys({});
+    setLayoutVersion((v) => v + 1);
+
     if (reducedMotion) {
       setStartIndex(nextStart);
       return;
@@ -437,47 +489,44 @@ export default function Certifications({
 
     if (visibleCount === 2) {
       if (dir === 1) {
-        // Next: left card exits left, right card shifts right->left, new card enters right
         const exitingIdx = safeStart;
         const shiftingIdx = (safeStart + 1) % totalCerts;
         const enteringIdx = (safeStart + 2) % totalCerts;
         setStartIndex(nextStart);
         setTransition({
-          exiting: { entry: buildEntryForIndex(exitingIdx), fromSlot: 0 },
+          exiting: { entry: buildEntryForIndex(exitingIdx, true), fromSlot: 0 },
           shifting: {
-            entry: buildEntryForIndex(shiftingIdx),
+            entry: buildEntryForIndex(shiftingIdx, true),
             fromSlot: 1,
             toSlot: 0,
           },
-          entering: { entry: buildEntryForIndex(enteringIdx), toSlot: 1 },
+          entering: { entry: buildEntryForIndex(enteringIdx, true), toSlot: 1 },
           direction: 1,
           nonce: transitionNonceRef.current,
         });
       } else {
-        // Prev: right card exits right, left card shifts left->right, new card enters left
         const exitingIdx = (safeStart + 1) % totalCerts;
         const shiftingIdx = safeStart;
         const enteringIdx = nextStart;
         setStartIndex(nextStart);
         setTransition({
-          exiting: { entry: buildEntryForIndex(exitingIdx), fromSlot: 1 },
+          exiting: { entry: buildEntryForIndex(exitingIdx, true), fromSlot: 1 },
           shifting: {
-            entry: buildEntryForIndex(shiftingIdx),
+            entry: buildEntryForIndex(shiftingIdx, true),
             fromSlot: 0,
             toSlot: 1,
           },
-          entering: { entry: buildEntryForIndex(enteringIdx), toSlot: 0 },
+          entering: { entry: buildEntryForIndex(enteringIdx, true), toSlot: 0 },
           direction: -1,
           nonce: transitionNonceRef.current,
         });
       }
     } else {
-      // 1-card mobile view: current card exits, next card enters
       setStartIndex(nextStart);
       setTransition({
-        exiting: { entry: buildEntryForIndex(safeStart), fromSlot: 0 },
+        exiting: { entry: buildEntryForIndex(safeStart, true), fromSlot: 0 },
         shifting: null,
-        entering: { entry: buildEntryForIndex(nextStart), toSlot: 0 },
+        entering: { entry: buildEntryForIndex(nextStart, true), toSlot: 0 },
         direction: dir,
         nonce: transitionNonceRef.current,
       });
@@ -496,6 +545,8 @@ export default function Certifications({
     } else if (backwardDist === 1) {
       stepByOne(-1);
     } else {
+      setExpandedKeys({});
+      setLayoutVersion((v) => v + 1);
       setStartIndex(targetIdx);
     }
   };
@@ -547,6 +598,7 @@ export default function Certifications({
               canStep={canStep}
               isAdmin={isAdmin}
               uidPrefix={uid}
+              layoutVersion={layoutVersion}
               onSwipeNext={handleNext}
               onSwipePrev={handlePrev}
             />
@@ -603,40 +655,6 @@ export default function Certifications({
         )}
       </div>
 
-      {/* Certificate Image Lightbox */}
-      {previewCert?.imageUrl && (
-        <div
-          className={styles.previewOverlay}
-          role="dialog"
-          aria-modal="true"
-          aria-label={previewCert.title}
-          onClick={() => setPreviewCert(null)}
-        >
-          <div
-            className={styles.previewDialog}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className={styles.previewHeader}>
-              <h3 className={styles.previewTitle}>{previewCert.title}</h3>
-              <button
-                type="button"
-                className={styles.closeBtn}
-                onClick={() => setPreviewCert(null)}
-                aria-label="Close certificate preview"
-              >
-                <X size={16} />
-              </button>
-            </div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={previewCert.imageUrl}
-              alt={previewCert.title}
-              className={styles.previewImage}
-            />
-          </div>
-        </div>
-      )}
-
       {/* Admin Create / Edit Modal */}
       {isAdmin && showModal && (
         <div
@@ -666,88 +684,80 @@ export default function Certifications({
 
             <form onSubmit={handleSubmit} className={styles.formGrid}>
               <div className={styles.fieldGroup}>
-                <label className={styles.fieldLabel}>Title *</label>
+                <label className={styles.fieldLabel}>Topic / Title *</label>
                 <input
                   type="text"
                   className={styles.input}
                   value={formTitle}
                   onChange={(e) => setFormTitle(e.target.value)}
-                  placeholder="e.g., AWS Certified Cloud Practitioner"
+                  placeholder="e.g., Certificate Course in Web Development"
                   required
                 />
               </div>
 
               <div className={styles.fieldGroup}>
-                <label className={styles.fieldLabel}>Issuing Organization *</label>
+                <label className={styles.fieldLabel}>Institute *</label>
                 <input
                   type="text"
                   className={styles.input}
                   value={formIssuer}
                   onChange={(e) => setFormIssuer(e.target.value)}
-                  placeholder="e.g., Amazon Web Services (AWS)"
+                  placeholder="e.g., CODL, University of Moratuwa"
                   required
                 />
               </div>
 
               <div className={styles.formRow}>
                 <div className={styles.fieldGroup}>
-                  <label className={styles.fieldLabel}>Issue Date</label>
+                  <label className={styles.fieldLabel}>Month</label>
+                  <select
+                    className={styles.input}
+                    value={formIssueMonth}
+                    onChange={(e) => setFormIssueMonth(e.target.value)}
+                  >
+                    <option value="">Select month (Optional)</option>
+                    {MONTH_OPTIONS.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className={styles.fieldGroup}>
+                  <label className={styles.fieldLabel}>Year</label>
                   <input
                     type="text"
                     className={styles.input}
-                    value={formIssueDate}
-                    onChange={(e) => setFormIssueDate(e.target.value)}
-                    placeholder="e.g., 2025 or Mar 2025"
-                  />
-                </div>
-                <div className={styles.fieldGroup}>
-                  <label className={styles.fieldLabel}>Expiry Date (Optional)</label>
-                  <input
-                    type="text"
-                    className={styles.input}
-                    value={formExpiryDate}
-                    onChange={(e) => setFormExpiryDate(e.target.value)}
-                    placeholder="e.g., 2028 or leave empty"
-                  />
-                </div>
-              </div>
-
-              <div className={styles.formRow}>
-                <div className={styles.fieldGroup}>
-                  <label className={styles.fieldLabel}>Credential ID</label>
-                  <input
-                    type="text"
-                    className={styles.input}
-                    value={formCredentialId}
-                    onChange={(e) => setFormCredentialId(e.target.value)}
-                    placeholder="Optional credential ID"
-                  />
-                </div>
-                <div className={styles.fieldGroup}>
-                  <label className={styles.fieldLabel}>Display Order</label>
-                  <input
-                    type="number"
-                    className={styles.input}
-                    value={formDisplayOrder}
-                    onChange={(e) => setFormDisplayOrder(e.target.value)}
+                    value={formIssueYear}
+                    onChange={(e) => setFormIssueYear(e.target.value)}
+                    placeholder="e.g., 2024"
                   />
                 </div>
               </div>
 
               <div className={styles.fieldGroup}>
-                <label className={styles.fieldLabel}>Credential Verification URL</label>
+                <label className={styles.fieldLabel}>Display Order</label>
                 <input
-                  type="url"
+                  type="number"
                   className={styles.input}
-                  value={formCredentialUrl}
-                  onChange={(e) => setFormCredentialUrl(e.target.value)}
-                  placeholder="https://..."
+                  value={formDisplayOrder}
+                  onChange={(e) => setFormDisplayOrder(e.target.value)}
+                />
+              </div>
+
+              <div className={styles.fieldGroup}>
+                <label className={styles.fieldLabel}>Simple Description</label>
+                <textarea
+                  className={styles.textarea}
+                  value={formDescription}
+                  onChange={(e) => setFormDescription(e.target.value)}
+                  placeholder="Brief summary of what this certification covers..."
                 />
               </div>
 
               <div className={styles.fieldGroup}>
                 <label className={styles.fieldLabel}>
-                  Certificate Image (URL or Upload to DB)
+                  Certificate Image (Optional — enables + preview on card)
                 </label>
                 <input
                   type="text"
@@ -782,29 +792,14 @@ export default function Certifications({
                     </button>
                   )}
                 </div>
-              </div>
-
-              <div className={styles.fieldGroup}>
-                <label className={styles.fieldLabel}>
-                  Skills / Tags (comma-separated)
-                </label>
-                <input
-                  type="text"
-                  className={styles.input}
-                  value={formSkills}
-                  onChange={(e) => setFormSkills(e.target.value)}
-                  placeholder="React, Next.js, AWS, TypeScript"
-                />
-              </div>
-
-              <div className={styles.fieldGroup}>
-                <label className={styles.fieldLabel}>Description</label>
-                <textarea
-                  className={styles.textarea}
-                  value={formDescription}
-                  onChange={(e) => setFormDescription(e.target.value)}
-                  placeholder="Brief summary of what this certification covers..."
-                />
+                {formImageUrl && (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={formImageUrl}
+                    alt="Certificate preview"
+                    className={styles.modalThumbPreview}
+                  />
+                )}
               </div>
 
               {formError && <p className={styles.formError}>{formError}</p>}

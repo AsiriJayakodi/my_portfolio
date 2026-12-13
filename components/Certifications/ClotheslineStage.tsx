@@ -29,6 +29,7 @@ interface ClotheslineStageProps {
   canStep: boolean;
   isAdmin?: boolean;
   uidPrefix: string;
+  layoutVersion?: number;
   onSwipeNext: () => void;
   onSwipePrev: () => void;
 }
@@ -188,6 +189,7 @@ export default function ClotheslineStage({
   canStep,
   isAdmin = false,
   uidPrefix,
+  layoutVersion = 0,
   onSwipeNext,
   onSwipePrev,
 }: ClotheslineStageProps) {
@@ -229,9 +231,13 @@ export default function ClotheslineStage({
     const prevVars = allWraps.map((w) => w.style.getPropertyValue("--equal-card-h"));
     allWraps.forEach((w) => w.style.removeProperty("--equal-card-h"));
 
-    const activeHeights = activeWraps.map((w) => {
+    const collapsedHeights = activeWraps.map((w) => {
       const article = w.querySelector<HTMLElement>("article");
-      return article ? article.offsetHeight : 0;
+      if (!article) return 0;
+      const reveal = article.querySelector<HTMLElement>("[data-inline-cert-reveal='true']");
+      if (!reveal) return article.offsetHeight;
+      const mt = parseFloat(getComputedStyle(reveal).marginTop) || 0;
+      return Math.max(0, article.offsetHeight - reveal.offsetHeight - mt);
     });
     const allHeights = allWraps.map((w) => {
       const article = w.querySelector<HTMLElement>("article");
@@ -242,11 +248,15 @@ export default function ClotheslineStage({
       if (prevVars[i]) w.style.setProperty("--equal-card-h", prevVars[i]);
     });
 
-    const maxActive = Math.max(...activeHeights, 0);
-    const maxVisible = Math.max(...allHeights, maxActive, 0);
-    if (maxActive > 0) {
+    const maxCollapsed = Math.max(...collapsedHeights, 0);
+    const maxVisible = Math.max(...allHeights, maxCollapsed, 0);
+    if (maxCollapsed > 0) {
       setEqualCardHeight((prev) =>
-        activeWraps.length >= 2 ? (prev === maxActive ? prev : maxActive) : null
+        activeWraps.length >= 2
+          ? prev === maxCollapsed
+            ? prev
+            : maxCollapsed
+          : null
       );
       const nextStageH = maxVisible + 98;
       setStageHeight((prev) => (prev === nextStageH ? prev : nextStageH));
@@ -257,15 +267,17 @@ export default function ClotheslineStage({
     const trackEl = trackRef.current;
     if (!trackEl) return;
     const rafId = requestAnimationFrame(measureActiveHeight);
-    const timer = setTimeout(measureActiveHeight, 180);
+    const timer1 = setTimeout(measureActiveHeight, 180);
+    const timer2 = setTimeout(measureActiveHeight, 460);
     const imgs = Array.from(trackEl.querySelectorAll("img"));
     imgs.forEach((img) => img.addEventListener("load", measureActiveHeight));
     return () => {
       cancelAnimationFrame(rafId);
-      clearTimeout(timer);
+      clearTimeout(timer1);
+      clearTimeout(timer2);
       imgs.forEach((img) => img.removeEventListener("load", measureActiveHeight));
     };
-  }, [items, transition, stageWidth, measureActiveHeight]);
+  }, [items, transition, stageWidth, layoutVersion, measureActiveHeight]);
 
   // Position active cards directly on the curve whenever at rest or viewport resizes
   useLayoutEffect(() => {
