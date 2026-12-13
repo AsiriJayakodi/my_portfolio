@@ -213,8 +213,10 @@ function InlineCertAccordion({
 
 export default function Certifications({
   isAdmin = false,
+  initialCertifications,
 }: {
   isAdmin?: boolean;
+  initialCertifications?: CertificationItem[];
 }) {
   const uid = useId().replace(/:/g, "");
   const windowSize = useWindowSize();
@@ -222,7 +224,9 @@ export default function Certifications({
   const [transition, setTransition] = useState<StepTransitionState | null>(null);
   const transitionNonceRef = useRef(0);
   const [certifications, setCertifications] = useState<CertificationItem[]>(
-    DEFAULT_CERTIFICATIONS
+    initialCertifications && initialCertifications.length > 0
+      ? initialCertifications
+      : DEFAULT_CERTIFICATIONS
   );
 
   // Inline expanded certificate keys (per card) + full preview modal
@@ -259,6 +263,9 @@ export default function Certifications({
   };
 
   useEffect(() => {
+    if (!isAdmin && initialCertifications && initialCertifications.length > 0) {
+      return;
+    }
     let active = true;
     fetch("/api/certifications")
       .then((res) => (res.ok ? res.json() : null))
@@ -273,7 +280,7 @@ export default function Certifications({
     return () => {
       active = false;
     };
-  }, []);
+  }, [isAdmin, initialCertifications]);
 
   useEffect(() => {
     if (!showModal && !previewCert) return;

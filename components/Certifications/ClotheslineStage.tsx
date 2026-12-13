@@ -196,21 +196,28 @@ export default function ClotheslineStage({
   const stageRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
 
-  const [stageWidth, setStageWidth] = useState(880);
-  const [stageHeight, setStageHeight] = useState(440);
+  const [stageWidth, setStageWidth] = useState(1120);
+  const [stageHeight, setStageHeight] = useState(460);
   const [equalCardHeight, setEqualCardHeight] = useState<number | null>(null);
 
   const isAnimatingSlideRef = useRef<boolean>(false);
   const activeTlRef = useRef<gsap.core.Timeline | null>(null);
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
 
-  // Measure live stage width responsively via ResizeObserver callback
-  useEffect(() => {
+  // Measure live stage width synchronously before first paint + on resize
+  useLayoutEffect(() => {
     const el = stageRef.current;
     if (!el) return;
+    const initialW = Math.round(el.getBoundingClientRect().width);
+    if (initialW > 0) {
+      setStageWidth((prev) => (prev === initialW ? prev : initialW));
+    }
     const ro = new ResizeObserver((entries) => {
       const w = entries[0]?.contentRect.width;
-      if (w && w > 0) setStageWidth(Math.round(w));
+      if (w && w > 0) {
+        const rounded = Math.round(w);
+        setStageWidth((prev) => (prev === rounded ? prev : rounded));
+      }
     });
     ro.observe(el);
     return () => ro.disconnect();
@@ -272,28 +279,17 @@ export default function ClotheslineStage({
             : maxCollapsed
           : null
       );
-      const nextStageH = maxVisibleTarget + 98;
+      const nextStageH = maxVisibleTarget + 112;
       setStageHeight((prev) => (prev === nextStageH ? prev : nextStageH));
     }
   }, []);
 
+  // Position active cards directly on the curve BEFORE measuring height so cardWidth is exact
   useLayoutEffect(() => {
-    measureActiveHeight();
-  }, [items, transition, stageWidth, layoutVersion, measureActiveHeight]);
-
-  useEffect(() => {
-    const trackEl = trackRef.current;
-    if (!trackEl) return;
-    const imgs = Array.from(trackEl.querySelectorAll("img"));
-    imgs.forEach((img) => img.addEventListener("load", measureActiveHeight));
-    return () => {
-      imgs.forEach((img) => img.removeEventListener("load", measureActiveHeight));
-    };
-  }, [items, measureActiveHeight]);
-
-  // Position active cards directly on the curve whenever at rest or viewport resizes
-  useLayoutEffect(() => {
-    if (transition) return;
+    if (transition) {
+      measureActiveHeight();
+      return;
+    }
     const trackEl = trackRef.current;
     if (!trackEl) return;
 
@@ -315,7 +311,26 @@ export default function ClotheslineStage({
         force3D: true,
       });
     });
-  }, [stageWidth, items, transition]);
+
+    measureActiveHeight();
+  }, [stageWidth, items, transition, layoutVersion, measureActiveHeight]);
+
+  useEffect(() => {
+    const trackEl = trackRef.current;
+    if (!trackEl) return;
+    let cancelled = false;
+    const imgs = Array.from(trackEl.querySelectorAll("img"));
+    imgs.forEach((img) => img.addEventListener("load", measureActiveHeight));
+    if (typeof document !== "undefined" && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (!cancelled) measureActiveHeight();
+      });
+    }
+    return () => {
+      cancelled = true;
+      imgs.forEach((img) => img.removeEventListener("load", measureActiveHeight));
+    };
+  }, [items, measureActiveHeight]);
 
   // 1-by-1 curve-locked GSAP step animation:
   // 1 card glides off one side, the remaining card shifts along the wire, 1 new card glides in!
@@ -635,9 +650,13 @@ export default function ClotheslineStage({
     pointerStartRef.current = null;
   };
 
-  const equalHeightStyle = equalCardHeight
-    ? ({ "--equal-card-h": `${equalCardHeight}px` } as React.CSSProperties)
-    : undefined;
+  const renderSlotCount = transition ? (transition.shifting ? 2 : 1) : items.length;
+  const { cardWidth: renderCardWidth } = getLayoutMetrics(stageWidth, renderSlotCount);
+
+  const cardBaseStyle: React.CSSProperties = {
+    width: `${renderCardWidth}px`,
+    ...(equalCardHeight ? { "--equal-card-h": `${equalCardHeight}px` } : {}),
+  } as React.CSSProperties;
 
   return (
     <div
@@ -681,7 +700,9 @@ export default function ClotheslineStage({
       {/* Clipped sliding track with soft horizontal edge fade */}
       <div
         ref={trackRef}
-        className={styles.slideTrack}
+        className={`${styles.slideTrack} ${
+          layoutVersion > 0 ? styles.slideTrackAnimated : ""
+        }`}
         style={{ minHeight: `${stageHeight}px` }}
       >
         {transition ? (
@@ -692,7 +713,7 @@ export default function ClotheslineStage({
               data-slide-role="outgoing"
               data-step-part="exiting"
               className={styles.slidingCardWrap}
-              style={{ pointerEvents: "none", zIndex: 3, ...equalHeightStyle }}
+              style={{ pointerEvents: "none", zIndex: 3, ...cardBaseStyle }}
             >
               <div
                 data-hanging-assembly="true"
@@ -716,7 +737,7 @@ export default function ClotheslineStage({
                 data-slide-role="active"
                 data-step-part="shifting"
                 className={styles.slidingCardWrap}
-                style={{ zIndex: 4, ...equalHeightStyle }}
+                style={{ zIndex: 4, ...cardBaseStyle }}
               >
                 <div
                   data-hanging-assembly="true"
@@ -740,7 +761,7 @@ export default function ClotheslineStage({
               data-slide-role="active"
               data-step-part="entering"
               className={styles.slidingCardWrap}
-              style={{ zIndex: 5, ...equalHeightStyle }}
+              style={{ zIndex: 5, ...cardBaseStyle }}
             >
               <div
                 data-hanging-assembly="true"
@@ -763,7 +784,7 @@ export default function ClotheslineStage({
               key={`card-${entry.key}`}
               data-slide-role="active"
               className={styles.slidingCardWrap}
-              style={{ zIndex: 4, ...equalHeightStyle }}
+              style={{ zIndex: 4, ...cardBaseStyle }}
             >
               <div
                 data-hanging-assembly="true"
