@@ -155,7 +155,7 @@
   width: 100%;
   overflow: hidden;
   z-index: 3;
-  transition: min-height 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: min-height 0.46s cubic-bezier(0.22, 1, 0.36, 1);
   -webkit-mask-image: linear-gradient(
     90deg,
     transparent 0%,
@@ -181,7 +181,7 @@
   will-change: transform, opacity;
 }
 
-.slidingCardWrap article:not([data-cert-expanded="true"]) {
+.slidingCardWrap article {
   min-height: var(--equal-card-h, auto);
 }
 
@@ -247,7 +247,7 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
   background: var(--card-paper-bg);
   clip-path: polygon(
     19.5px 0,
@@ -345,25 +345,30 @@
 }
 
 .inlineCertReveal {
-  display: grid;
-  grid-template-rows: 0fr;
+  overflow: hidden;
+  height: 0;
   opacity: 0;
   margin-top: 0;
+  will-change: height, opacity;
   transition:
-    grid-template-rows 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.3s ease,
-    margin-top 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    height 0.46s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    margin-top 0.46s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .inlineCertRevealOpen {
-  grid-template-rows: 1fr;
   opacity: 1;
   margin-top: 12px;
 }
 
 .inlineCertInner {
-  min-height: 0;
-  overflow: hidden;
+  transform: translateY(-8px) scale(0.985);
+  transition: transform 0.46s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.inlineCertRevealOpen .inlineCertInner {
+  transform: translateY(0) scale(1);
 }
 
 .inlineCertFrameBtn {

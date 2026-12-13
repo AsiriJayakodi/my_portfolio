@@ -216,7 +216,7 @@ export default function ClotheslineStage({
     return () => ro.disconnect();
   }, []);
 
-  // Measure unrotated intrinsic height of visible cards (immune to swing rotation & never loops)
+  // Measure unrotated target height immediately on frame 0 (no 2-step timer jumps & immune to swing rotation)
   const measureActiveHeight = useCallback(() => {
     const trackEl = trackRef.current;
     if (!trackEl) return;
@@ -231,25 +231,39 @@ export default function ClotheslineStage({
     const prevVars = allWraps.map((w) => w.style.getPropertyValue("--equal-card-h"));
     allWraps.forEach((w) => w.style.removeProperty("--equal-card-h"));
 
-    const collapsedHeights = activeWraps.map((w) => {
+    const getCardHeights = (w: HTMLElement) => {
       const article = w.querySelector<HTMLElement>("article");
-      if (!article) return 0;
-      const reveal = article.querySelector<HTMLElement>("[data-inline-cert-reveal='true']");
-      if (!reveal) return article.offsetHeight;
-      const mt = parseFloat(getComputedStyle(reveal).marginTop) || 0;
-      return Math.max(0, article.offsetHeight - reveal.offsetHeight - mt);
-    });
-    const allHeights = allWraps.map((w) => {
-      const article = w.querySelector<HTMLElement>("article");
-      return article ? article.offsetHeight : 0;
-    });
+      if (!article) return { collapsed: 0, target: 0 };
+      const reveal = article.querySelector<HTMLElement>(
+        "[data-inline-cert-reveal='true']"
+      );
+      if (!reveal) {
+        return { collapsed: article.offsetHeight, target: article.offsetHeight };
+      }
+      const currentRevealH = reveal.offsetHeight;
+      const currentMt = parseFloat(getComputedStyle(reveal).marginTop) || 0;
+      const collapsed = Math.max(0, article.offsetHeight - currentRevealH - currentMt);
+      const isExpanded = article.getAttribute("data-cert-expanded") === "true";
+      const inner = reveal.querySelector<HTMLElement>("[data-inline-cert-inner='true']");
+      const fullRevealH = inner ? inner.scrollHeight : 0;
+      const target = isExpanded ? collapsed + fullRevealH + 12 : collapsed;
+      return { collapsed, target };
+    };
+
+    const activeMetrics = activeWraps.map(getCardHeights);
+    const allMetrics = allWraps.map(getCardHeights);
 
     allWraps.forEach((w, i) => {
       if (prevVars[i]) w.style.setProperty("--equal-card-h", prevVars[i]);
     });
 
-    const maxCollapsed = Math.max(...collapsedHeights, 0);
-    const maxVisible = Math.max(...allHeights, maxCollapsed, 0);
+    const maxCollapsed = Math.max(...activeMetrics.map((m) => m.collapsed), 0);
+    const maxVisibleTarget = Math.max(
+      ...allMetrics.map((m) => m.target),
+      maxCollapsed,
+      0
+    );
+
     if (maxCollapsed > 0) {
       setEqualCardHeight((prev) =>
         activeWraps.length >= 2
@@ -258,26 +272,24 @@ export default function ClotheslineStage({
             : maxCollapsed
           : null
       );
-      const nextStageH = maxVisible + 98;
+      const nextStageH = maxVisibleTarget + 98;
       setStageHeight((prev) => (prev === nextStageH ? prev : nextStageH));
     }
   }, []);
 
+  useLayoutEffect(() => {
+    measureActiveHeight();
+  }, [items, transition, stageWidth, layoutVersion, measureActiveHeight]);
+
   useEffect(() => {
     const trackEl = trackRef.current;
     if (!trackEl) return;
-    const rafId = requestAnimationFrame(measureActiveHeight);
-    const timer1 = setTimeout(measureActiveHeight, 180);
-    const timer2 = setTimeout(measureActiveHeight, 460);
     const imgs = Array.from(trackEl.querySelectorAll("img"));
     imgs.forEach((img) => img.addEventListener("load", measureActiveHeight));
     return () => {
-      cancelAnimationFrame(rafId);
-      clearTimeout(timer1);
-      clearTimeout(timer2);
       imgs.forEach((img) => img.removeEventListener("load", measureActiveHeight));
     };
-  }, [items, transition, stageWidth, layoutVersion, measureActiveHeight]);
+  }, [items, measureActiveHeight]);
 
   // Position active cards directly on the curve whenever at rest or viewport resizes
   useLayoutEffect(() => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Building2,
@@ -146,6 +146,69 @@ function useWindowSize() {
   }, []);
 
   return windowSize;
+}
+
+function InlineCertAccordion({
+  isExpanded,
+  imageUrl,
+  title,
+  onOpenPreview,
+}: {
+  isExpanded: boolean;
+  imageUrl: string;
+  title: string;
+  onOpenPreview: () => void;
+}) {
+  const innerRef = useRef<HTMLDivElement>(null);
+  const [contentHeight, setContentHeight] = useState(0);
+
+  useLayoutEffect(() => {
+    const el = innerRef.current;
+    if (!el) return;
+    const measure = () => {
+      const h = el.scrollHeight;
+      if (h > 0) setContentHeight((prev) => (prev === h ? prev : h));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [imageUrl]);
+
+  return (
+    <div
+      data-inline-cert-reveal="true"
+      className={`${styles.inlineCertReveal} ${
+        isExpanded ? styles.inlineCertRevealOpen : ""
+      }`}
+      style={{ height: isExpanded ? `${contentHeight}px` : "0px" }}
+      aria-hidden={!isExpanded}
+    >
+      <div
+        ref={innerRef}
+        data-inline-cert-inner="true"
+        className={styles.inlineCertInner}
+      >
+        <button
+          type="button"
+          className={styles.inlineCertFrameBtn}
+          onClick={onOpenPreview}
+          tabIndex={isExpanded ? 0 : -1}
+          aria-label={`Open full preview for ${title}`}
+          title="Click to preview full certificate"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={imageUrl}
+            alt={title}
+            className={styles.certThumb}
+            loading="eager"
+            decoding="async"
+          />
+        </button>
+      </div>
+    </div>
+  );
 }
 
 export default function Certifications({
@@ -438,32 +501,12 @@ export default function Certifications({
                   </button>
                 </div>
 
-                <div
-                  data-inline-cert-reveal="true"
-                  className={`${styles.inlineCertReveal} ${
-                    isExpanded ? styles.inlineCertRevealOpen : ""
-                  }`}
-                  aria-hidden={!isExpanded}
-                >
-                  <div className={styles.inlineCertInner}>
-                    <button
-                      type="button"
-                      className={styles.inlineCertFrameBtn}
-                      onClick={() => setPreviewCert(cert)}
-                      tabIndex={isExpanded ? 0 : -1}
-                      aria-label={`Open full preview for ${cert.title}`}
-                      title="Click to preview full certificate"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={cert.imageUrl}
-                        alt={cert.title}
-                        className={styles.certThumb}
-                        loading="lazy"
-                      />
-                    </button>
-                  </div>
-                </div>
+                <InlineCertAccordion
+                  isExpanded={isExpanded}
+                  imageUrl={cert.imageUrl!}
+                  title={cert.title}
+                  onOpenPreview={() => setPreviewCert(cert)}
+                />
               </div>
             )}
           </article>
