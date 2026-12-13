@@ -623,11 +623,8 @@ export default function Certifications({
               Verified credentials, specialized courses, and technical qualifications.
             </p>
           </div>
-          <div className={styles.headerActions}>
-            <div className={styles.countBadge}>
-              {String(certifications.length).padStart(2, "0")} Credentials
-            </div>
-            {isAdmin && (
+          {isAdmin && (
+            <div className={styles.headerActions}>
               <button
                 type="button"
                 className={styles.addBtn}
@@ -636,8 +633,8 @@ export default function Certifications({
                 <Plus size={14} />
                 <span>Add Certification</span>
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
 
         {certifications.length === 0 ? (
