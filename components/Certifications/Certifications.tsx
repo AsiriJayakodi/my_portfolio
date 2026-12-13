@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Building2,
   Calendar,
@@ -161,9 +162,10 @@ export default function Certifications({
     DEFAULT_CERTIFICATIONS
   );
 
-  // Inline expanded certificate keys (per card)
+  // Inline expanded certificate keys (per card) + full preview modal
   const [expandedKeys, setExpandedKeys] = useState<Record<string, boolean>>({});
   const [layoutVersion, setLayoutVersion] = useState(0);
+  const [previewCert, setPreviewCert] = useState<CertificationItem | null>(null);
 
   // Admin modal state
   const [showModal, setShowModal] = useState(false);
@@ -211,15 +213,16 @@ export default function Certifications({
   }, []);
 
   useEffect(() => {
-    if (!showModal) return;
+    if (!showModal && !previewCert) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setShowModal(false);
+        setPreviewCert(null);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [showModal]);
+  }, [showModal, previewCert]);
 
   const toggleExpanded = useCallback((entryKey: string) => {
     setExpandedKeys((prev) => ({
@@ -416,26 +419,6 @@ export default function Certifications({
 
             {hasImage && (
               <div>
-                <div
-                  data-inline-cert-reveal="true"
-                  className={`${styles.inlineCertReveal} ${
-                    isExpanded ? styles.inlineCertRevealOpen : ""
-                  }`}
-                  aria-hidden={!isExpanded}
-                >
-                  <div className={styles.inlineCertInner}>
-                    <div className={styles.inlineCertFrame}>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={cert.imageUrl}
-                        alt={cert.title}
-                        className={styles.certThumb}
-                        loading="lazy"
-                      />
-                    </div>
-                  </div>
-                </div>
-
                 <div className={styles.expandToggleWrap}>
                   <button
                     type="button"
@@ -451,8 +434,35 @@ export default function Certifications({
                     }
                     title={isExpanded ? "Close certificate" : "View certificate"}
                   >
-                    <Plus size={16} className={styles.expandToggleIcon} />
+                    <Plus size={18} strokeWidth={1.9} className={styles.expandToggleIcon} />
                   </button>
+                </div>
+
+                <div
+                  data-inline-cert-reveal="true"
+                  className={`${styles.inlineCertReveal} ${
+                    isExpanded ? styles.inlineCertRevealOpen : ""
+                  }`}
+                  aria-hidden={!isExpanded}
+                >
+                  <div className={styles.inlineCertInner}>
+                    <button
+                      type="button"
+                      className={styles.inlineCertFrameBtn}
+                      onClick={() => setPreviewCert(cert)}
+                      tabIndex={isExpanded ? 0 : -1}
+                      aria-label={`Open full preview for ${cert.title}`}
+                      title="Click to preview full certificate"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={cert.imageUrl}
+                        alt={cert.title}
+                        className={styles.certThumb}
+                        loading="lazy"
+                      />
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
@@ -654,6 +664,62 @@ export default function Certifications({
           </>
         )}
       </div>
+
+      {/* Full Certificate Preview Window (when clicking the revealed certificate image) */}
+      {typeof document !== "undefined" &&
+        previewCert?.imageUrl &&
+        createPortal(
+          <div
+            className={styles.previewOverlay}
+            role="dialog"
+            aria-modal="true"
+            aria-label={previewCert.title}
+            onClick={() => setPreviewCert(null)}
+          >
+            <div
+              className={styles.previewDialog}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className={styles.previewHeader}>
+                <h3 className={styles.previewTitle}>{previewCert.title}</h3>
+                <button
+                  type="button"
+                  className={styles.closeBtn}
+                  onClick={() => setPreviewCert(null)}
+                  aria-label="Close certificate preview"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={previewCert.imageUrl}
+                alt={previewCert.title}
+                className={styles.previewImage}
+              />
+              <div className={styles.previewMeta}>
+                <div className={styles.previewMetaSub}>
+                  <span className={styles.previewMetaItem}>
+                    <Building2 size={13} aria-hidden="true" />
+                    <span>{previewCert.issuer}</span>
+                  </span>
+                  {previewCert.issueDate && (
+                    <span className={styles.previewMetaItem}>
+                      <Calendar size={13} aria-hidden="true" />
+                      <span>{previewCert.issueDate}</span>
+                    </span>
+                  )}
+                </div>
+                {previewCert.description && (
+                  <p className={styles.previewDescription}>
+                    {previewCert.description}
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
 
       {/* Admin Create / Edit Modal */}
       {isAdmin && showModal && (
