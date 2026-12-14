@@ -11,7 +11,6 @@ import FloatingBrandLogo from "@/components/FloatingBrandLogo/FloatingBrandLogo"
 import GsapPortfolioMotion from "@/components/GsapPortfolioMotion";
 import connectToDatabase from "@/lib/db";
 import Profile from "@/models/Profile";
-import SiteAsset from "@/models/SiteAsset";
 import Certification from "@/models/Certification";
 import type { CertificationItem } from "@/components/Certifications/Certifications";
 import {
@@ -19,6 +18,7 @@ import {
   setCached,
   withTimeout,
   serializeCertification,
+  LIGHTWEIGHT_CERT_PIPELINE,
   type RawCertDoc,
 } from "@/lib/serverCache";
 
@@ -35,26 +35,17 @@ const SSR_CACHE_TTL_MS = 5 * 60 * 1000;
 
 async function fetchInitialPageAssetsFromDb(): Promise<InitialPageAssets> {
   let logoUrl = "";
-  let heroImageSrc = "/api/assets/profile-hero.png";
+  const heroImageSrc = "/api/assets/profile-hero.png";
   let initialCertifications: CertificationItem[] | undefined = undefined;
 
   await connectToDatabase();
-  const [profile, heroAsset, certDocs] = await Promise.all([
+  const [profile, certDocs] = await Promise.all([
     Profile.findOne({}, { logoUrl: 1 }).lean<{ logoUrl?: string }>(),
-    SiteAsset.findOne({ name: "profile-hero.png" }, { contentType: 1, base64: 1 }).lean<{
-      contentType?: string;
-      base64?: string;
-    }>(),
-    Certification.find({})
-      .sort({ displayOrder: 1, createdAt: -1 })
-      .lean<RawCertDoc[]>(),
+    Certification.aggregate<RawCertDoc>(LIGHTWEIGHT_CERT_PIPELINE),
   ]);
 
   if (profile?.logoUrl) {
     logoUrl = profile.logoUrl;
-  }
-  if (heroAsset?.base64 && heroAsset?.contentType) {
-    heroImageSrc = `data:${heroAsset.contentType};base64,${heroAsset.base64}`;
   }
   if (Array.isArray(certDocs) && certDocs.length > 0) {
     initialCertifications = certDocs.map((doc) => serializeCertification(doc));

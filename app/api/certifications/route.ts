@@ -7,6 +7,7 @@ import {
   setCached,
   invalidateCache,
   serializeCertification,
+  LIGHTWEIGHT_CERT_PIPELINE,
   type RawCertDoc,
 } from '@/lib/serverCache';
 
@@ -95,20 +96,14 @@ export async function GET() {
       return NextResponse.json(DEFAULT_CERTIFICATIONS);
     }
 
-    let certifications = await Certification.find({})
-      .sort({
-        displayOrder: 1,
-        createdAt: -1,
-      })
-      .lean<RawCertDoc[]>();
+    let certifications = await Certification.aggregate<RawCertDoc>(
+      LIGHTWEIGHT_CERT_PIPELINE
+    );
     if (certifications.length === 0) {
       await ensureSeededCertifications();
-      certifications = await Certification.find({})
-        .sort({
-          displayOrder: 1,
-          createdAt: -1,
-        })
-        .lean<RawCertDoc[]>();
+      certifications = await Certification.aggregate<RawCertDoc>(
+        LIGHTWEIGHT_CERT_PIPELINE
+      );
     }
 
     const serialized = certifications.map((doc) => serializeCertification(doc));

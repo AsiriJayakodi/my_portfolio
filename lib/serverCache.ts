@@ -68,6 +68,36 @@ export interface RawCertDoc {
   updatedAt?: Date | string;
 }
 
+export const LIGHTWEIGHT_CERT_PIPELINE = [
+  { $sort: { displayOrder: 1 as const, createdAt: -1 as const } },
+  {
+    $project: {
+      title: 1,
+      issuer: 1,
+      issueDate: 1,
+      expiryDate: 1,
+      credentialId: 1,
+      credentialUrl: 1,
+      description: 1,
+      skills: 1,
+      displayOrder: 1,
+      updatedAt: 1,
+      imageUrl: {
+        $cond: [
+          {
+            $eq: [
+              { $substrBytes: [{ $ifNull: ["$imageUrl", ""] }, 0, 11] },
+              "data:image/",
+            ],
+          },
+          "data:image/",
+          { $ifNull: ["$imageUrl", ""] },
+        ],
+      },
+    },
+  },
+];
+
 /**
  * Replaces heavy inline base64 data URLs with a fast cacheable binary endpoint URL
  * so SSR HTML and JSON API responses stay lightweight.
