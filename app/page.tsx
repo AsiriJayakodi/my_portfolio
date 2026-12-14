@@ -14,69 +14,74 @@ import Profile from "@/models/Profile";
 import SiteAsset from "@/models/SiteAsset";
 import Certification from "@/models/Certification";
 import type { CertificationItem } from "@/components/Certifications/Certifications";
+import {
+  getCached,
+  setCached,
+  withTimeout,
+  serializeCertification,
+  type RawCertDoc,
+} from "@/lib/serverCache";
 
 export const dynamic = "force-dynamic";
 
-const globalForHero = globalThis as typeof globalThis & {
-  __cachedHeroImageSrc?: string;
-};
+interface InitialPageAssets {
+  logoUrl: string;
+  heroImageSrc: string;
+  initialCertifications?: CertificationItem[];
+}
 
-async function getInitialPageAssets() {
+const SSR_CACHE_KEY = "ssr:home";
+const SSR_CACHE_TTL_MS = 5 * 60 * 1000;
+
+async function fetchInitialPageAssetsFromDb(): Promise<InitialPageAssets> {
   let logoUrl = "";
-  let heroImageSrc = globalForHero.__cachedHeroImageSrc || "/api/assets/profile-hero.png";
+  let heroImageSrc = "/api/assets/profile-hero.png";
   let initialCertifications: CertificationItem[] | undefined = undefined;
-  try {
-    await connectToDatabase();
-    const [profile, heroAsset, certDocs] = await Promise.all([
-      Profile.findOne({}, { logoUrl: 1 }).lean<{ logoUrl?: string }>(),
-      globalForHero.__cachedHeroImageSrc
-        ? Promise.resolve(null)
-        : SiteAsset.findOne({ name: "profile-hero.png" }, { contentType: 1, base64: 1 }).lean<{
-            contentType?: string;
-            base64?: string;
-          }>(),
-      Certification.find({})
-        .sort({ displayOrder: 1, createdAt: -1 })
-        .lean<Array<{
-          _id: unknown;
-          title?: string;
-          issuer?: string;
-          issueDate?: string;
-          expiryDate?: string;
-          credentialId?: string;
-          credentialUrl?: string;
-          imageUrl?: string;
-          description?: string;
-          skills?: string[];
-          displayOrder?: number;
-        }>>(),
-    ]);
-    if (profile?.logoUrl) {
-      logoUrl = profile.logoUrl;
-    }
-    if (heroAsset?.base64 && heroAsset?.contentType) {
-      heroImageSrc = `data:${heroAsset.contentType};base64,${heroAsset.base64}`;
-      globalForHero.__cachedHeroImageSrc = heroImageSrc;
-    }
-    if (Array.isArray(certDocs) && certDocs.length > 0) {
-      initialCertifications = certDocs.map((doc) => ({
-        _id: String(doc._id),
-        title: doc.title || "",
-        issuer: doc.issuer || "",
-        issueDate: doc.issueDate || "",
-        expiryDate: doc.expiryDate || "",
-        credentialId: doc.credentialId || "",
-        credentialUrl: doc.credentialUrl || "",
-        imageUrl: doc.imageUrl || "",
-        description: doc.description || "",
-        skills: Array.isArray(doc.skills) ? doc.skills : [],
-        displayOrder: typeof doc.displayOrder === "number" ? doc.displayOrder : 0,
-      }));
-    }
-  } catch {
-    // Fallback to client/API fetch if DB read fails
+
+  await connectToDatabase();
+  const [profile, heroAsset, certDocs] = await Promise.all([
+    Profile.findOne({}, { logoUrl: 1 }).lean<{ logoUrl?: string }>(),
+    SiteAsset.findOne({ name: "profile-hero.png" }, { contentType: 1, base64: 1 }).lean<{
+      contentType?: string;
+      base64?: string;
+    }>(),
+    Certification.find({})
+      .sort({ displayOrder: 1, createdAt: -1 })
+      .lean<RawCertDoc[]>(),
+  ]);
+
+  if (profile?.logoUrl) {
+    logoUrl = profile.logoUrl;
   }
-  return { logoUrl, heroImageSrc, initialCertifications };
+  if (heroAsset?.base64 && heroAsset?.contentType) {
+    heroImageSrc = `data:${heroAsset.contentType};base64,${heroAsset.base64}`;
+  }
+  if (Array.isArray(certDocs) && certDocs.length > 0) {
+    initialCertifications = certDocs.map((doc) => serializeCertification(doc));
+  }
+
+  const result: InitialPageAssets = { logoUrl, heroImageSrc, initialCertifications };
+  setCached(SSR_CACHE_KEY, result, SSR_CACHE_TTL_MS);
+  return result;
+}
+
+async function getInitialPageAssets(): Promise<InitialPageAssets> {
+  const cached = getCached<InitialPageAssets>(SSR_CACHE_KEY);
+  if (cached) {
+    return cached;
+  }
+
+  const fallback: InitialPageAssets = {
+    logoUrl: "",
+    heroImageSrc: "/api/assets/profile-hero.png",
+    initialCertifications: undefined,
+  };
+
+  try {
+    return await withTimeout(fetchInitialPageAssetsFromDb(), 2500, fallback);
+  } catch {
+    return fallback;
+  }
 }
 
 export default async function Home() {

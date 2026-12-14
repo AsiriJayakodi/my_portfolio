@@ -2,6 +2,13 @@ import { NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/db';
 import Certification from '@/models/Certification';
 import { checkAdminSession } from '@/lib/auth';
+import {
+  getCached,
+  setCached,
+  invalidateCache,
+  serializeCertification,
+  type RawCertDoc,
+} from '@/lib/serverCache';
 
 const DEFAULT_CERTIFICATIONS = [
   {
@@ -71,6 +78,13 @@ async function ensureSeededCertifications() {
 
 export async function GET() {
   try {
+    const cached = getCached<ReturnType<typeof serializeCertification>[]>('api:certifications');
+    if (cached) {
+      return NextResponse.json(cached, {
+        headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' },
+      });
+    }
+
     try {
       await connectToDatabase();
     } catch (dbError) {
@@ -81,19 +95,28 @@ export async function GET() {
       return NextResponse.json(DEFAULT_CERTIFICATIONS);
     }
 
-    let certifications = await Certification.find({}).sort({
-      displayOrder: 1,
-      createdAt: -1,
-    });
-    if (certifications.length === 0) {
-      await ensureSeededCertifications();
-      certifications = await Certification.find({}).sort({
+    let certifications = await Certification.find({})
+      .sort({
         displayOrder: 1,
         createdAt: -1,
-      });
+      })
+      .lean<RawCertDoc[]>();
+    if (certifications.length === 0) {
+      await ensureSeededCertifications();
+      certifications = await Certification.find({})
+        .sort({
+          displayOrder: 1,
+          createdAt: -1,
+        })
+        .lean<RawCertDoc[]>();
     }
 
-    return NextResponse.json(certifications);
+    const serialized = certifications.map((doc) => serializeCertification(doc));
+    setCached('api:certifications', serialized, 60 * 1000);
+
+    return NextResponse.json(serialized, {
+      headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' },
+    });
   } catch (error) {
     console.error('Failed to fetch certifications:', error);
     return NextResponse.json(
@@ -139,7 +162,13 @@ export async function POST(request: Request) {
         : 0,
     });
 
-    return NextResponse.json(newCertification, { status: 201 });
+    invalidateCache('api:certifications');
+    invalidateCache('ssr:home');
+
+    return NextResponse.json(
+      serializeCertification(newCertification.toObject() as RawCertDoc),
+      { status: 201 }
+    );
   } catch (error) {
     console.error('Failed to create certification:', error);
     return NextResponse.json(
