@@ -22,12 +22,13 @@ const ROLES = [
 ];
 
 const NAV_CARDS = [
-  { id: 'about', index: '01', title: 'About', subtitle: 'Background & story', slot: 'leftTop' },
-  { id: 'skills', index: '02', title: 'Skills', subtitle: 'Tech stack & tools', slot: 'leftMid' },
-  { id: 'projects', index: '03', title: 'Projects', subtitle: 'Featured builds', slot: 'leftBot' },
-  { id: 'experience', index: '04', title: 'Experience', subtitle: 'Journey & roles', slot: 'rightTop' },
-  { id: 'blogs-articles', index: '05', title: 'Articles', subtitle: 'Writing & notes', slot: 'rightMid' },
-  { id: 'contact', index: '06', title: 'Contact', subtitle: 'Let’s connect', slot: 'rightBot' },
+  { id: 'about', index: '01', title: 'About', subtitle: 'Background & story', slot: 'left1' },
+  { id: 'skills', index: '02', title: 'Skills', subtitle: 'Tech stack & tools', slot: 'left2' },
+  { id: 'projects', index: '03', title: 'Projects', subtitle: 'Featured builds', slot: 'left3' },
+  { id: 'experience', index: '04', title: 'Experience', subtitle: 'Journey & roles', slot: 'left4' },
+  { id: 'certifications', index: '05', title: 'Certifications', subtitle: 'Verified credentials', slot: 'right1' },
+  { id: 'blogs-articles', index: '06', title: 'Articles', subtitle: 'Writing & notes', slot: 'right2' },
+  { id: 'contact', index: '07', title: 'Contact', subtitle: 'Let’s connect', slot: 'right3' },
 ] as const;
 
 function useTypewriter(items: string[], speed = 80) {
@@ -323,7 +324,7 @@ export default function Hero({
                     <Link href={`#${card.id}`} className={styles.navCardLink}>
                       <Card
                         className={styles.navGlassCard}
-                        style={{ animationDelay: `${idx * 0.45}s` }}
+                        style={{ animationDelay: `${idx * 0.4}s` }}
                       >
                         <CardHeader>
                           <span className={styles.navCardIndex}>{card.index}</span>
