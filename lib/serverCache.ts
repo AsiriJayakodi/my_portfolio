@@ -45,12 +45,12 @@ export function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Pr
   const timeoutPromise = new Promise<T>((resolve) => {
     timer = setTimeout(() => resolve(fallback), ms);
   });
-  return Promise.race([
-    promise.finally(() => {
+  const safePromise = promise
+    .catch(() => fallback)
+    .finally(() => {
       if (timer) clearTimeout(timer);
-    }),
-    timeoutPromise,
-  ]);
+    });
+  return Promise.race([safePromise, timeoutPromise]);
 }
 
 export interface RawCertDoc {
