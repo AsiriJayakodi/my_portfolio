@@ -535,7 +535,7 @@ export default function Certifications({
 
   const stepByOne = useCallback(
     (dir: 1 | -1) => {
-      if (!canStep || transition) return;
+      if (!canStep) return;
       const nextStart = (safeStart + dir + totalCerts) % totalCerts;
       const reducedMotion =
         typeof window !== "undefined" &&
@@ -546,6 +546,7 @@ export default function Certifications({
       setLayoutVersion((v) => v + 1);
 
       if (reducedMotion) {
+        setTransition(null);
         setStartIndex(nextStart);
         return;
       }
@@ -557,6 +558,7 @@ export default function Certifications({
           const exitingIdx = safeStart;
           const shiftingIdx = (safeStart + 1) % totalCerts;
           const enteringIdx = (safeStart + 2) % totalCerts;
+          const incomingPeekIdx = (nextStart + 2) % totalCerts;
           setStartIndex(nextStart);
           setTransition({
             exiting: { entry: buildEntryForIndex(exitingIdx, true), fromSlot: 0 },
@@ -566,6 +568,7 @@ export default function Certifications({
               toSlot: 0,
             },
             entering: { entry: buildEntryForIndex(enteringIdx, true), toSlot: 1 },
+            incomingPeek: buildEntryForIndex(incomingPeekIdx, true),
             direction: 1,
             nonce: transitionNonceRef.current,
           });
@@ -582,6 +585,7 @@ export default function Certifications({
               toSlot: 1,
             },
             entering: { entry: buildEntryForIndex(enteringIdx, true), toSlot: 0 },
+            incomingPeek: null,
             direction: -1,
             nonce: transitionNonceRef.current,
           });
@@ -592,12 +596,13 @@ export default function Certifications({
           exiting: { entry: buildEntryForIndex(safeStart, true), fromSlot: 0 },
           shifting: null,
           entering: { entry: buildEntryForIndex(nextStart, true), toSlot: 0 },
+          incomingPeek: null,
           direction: dir,
           nonce: transitionNonceRef.current,
         });
       }
     },
-    [canStep, transition, safeStart, totalCerts, visibleCount, buildEntryForIndex]
+    [canStep, safeStart, totalCerts, visibleCount, buildEntryForIndex]
   );
 
   const handlePrev = useCallback(() => stepByOne(-1), [stepByOne]);

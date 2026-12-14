@@ -19,6 +19,7 @@ export interface StepTransitionState {
   exiting: { entry: SlidingCardEntry; fromSlot: number };
   shifting: { entry: SlidingCardEntry; fromSlot: number; toSlot: number } | null;
   entering: { entry: SlidingCardEntry; toSlot: number };
+  incomingPeek?: SlidingCardEntry | null;
   direction: 1 | -1;
   nonce: number;
 }
@@ -326,18 +327,9 @@ export default function ClotheslineStage({
         x: PEEK_T * safeW - cardWidth / 2,
         y: getCurveY(PEEK_T) + LOOP_HEIGHT_PX,
         width: cardWidth,
+        opacity: PEEK_OPACITY,
         force3D: true,
       });
-      gsap.fromTo(
-        peekWrap,
-        { opacity: 0 },
-        {
-          opacity: PEEK_OPACITY,
-          duration: 0.42,
-          ease: "power2.out",
-          overwrite: "auto",
-        }
-      );
     }
 
     measureActiveHeight();
@@ -381,6 +373,7 @@ export default function ClotheslineStage({
     const exitingEl = trackEl.querySelector<HTMLElement>("[data-step-part='exiting']");
     const shiftingEl = trackEl.querySelector<HTMLElement>("[data-step-part='shifting']");
     const enteringEl = trackEl.querySelector<HTMLElement>("[data-step-part='entering']");
+    const incomingPeekEl = trackEl.querySelector<HTMLElement>("[data-step-part='incoming-peek']");
 
     const placeOnCurve = (el: HTMLElement, t: number) => {
       gsap.set(el, {
@@ -407,8 +400,15 @@ export default function ClotheslineStage({
       placeOnCurve(enteringEl, enterStartT);
       gsap.set(enteringEl, { opacity: dir === 1 && hadRightPeek ? PEEK_OPACITY : 0 });
       const asm = enteringEl.querySelector<HTMLElement>("[data-hanging-assembly='true']");
-      if (asm) gsap.set(asm, { rotation: dir === 1 ? -6.2 : 6.2, force3D: true });
+      if (asm) gsap.set(asm, { rotation: dir === 1 ? -5.6 : 5.6, force3D: true });
     }
+
+    if (incomingPeekEl && dir === 1 && hadRightPeek) {
+      placeOnCurve(incomingPeekEl, 1.32);
+      gsap.set(incomingPeekEl, { opacity: 0 });
+    }
+
+    const SLIDE_DUR = 0.52;
 
     const tl = gsap.timeline({
       onComplete: () => {
@@ -428,34 +428,41 @@ export default function ClotheslineStage({
         proxy,
         {
           t: exitTargetT,
-          duration: 0.78,
-          ease: "power3.inOut",
+          duration: SLIDE_DUR,
+          ease: "power3.out",
           onUpdate: () => placeOnCurve(exitingEl, proxy.t),
         },
         0
       );
 
       if (asm) {
-        tl.to(
-          asm,
-          {
-            rotation: dir === 1 ? 6.8 : -6.8,
-            duration: 0.36,
-            ease: "power2.out",
+        gsap.to(asm, {
+          rotation: dir === 1 ? 6.2 : -4.8,
+          duration: 0.24,
+          ease: "power2.out",
+          overwrite: "auto",
+          force3D: true,
+        });
+        if (dir === -1 && hadRightPeek) {
+          gsap.to(asm, {
+            rotation: 0,
+            duration: 0.9,
+            delay: 0.22,
+            ease: "elastic.out(1.02, 0.42)",
+            overwrite: "auto",
             force3D: true,
-          },
-          0
-        );
+          });
+        }
       }
 
       tl.to(
         exitingEl,
         {
           opacity: dir === -1 && hadRightPeek ? PEEK_OPACITY : 0,
-          duration: 0.28,
+          duration: 0.24,
           ease: "power1.inOut",
         },
-        0.46
+        0.24
       );
     }
 
@@ -470,38 +477,40 @@ export default function ClotheslineStage({
         proxy,
         {
           t: endT,
-          duration: 0.78,
-          ease: "power3.inOut",
+          duration: SLIDE_DUR,
+          ease: "power3.out",
           onUpdate: () => placeOnCurve(shiftingEl, proxy.t),
         },
-        0.05
+        0.025
       );
 
       if (asm) {
-        tl.to(
-          asm,
-          {
-            rotation: dir === 1 ? 4.8 : -4.8,
-            duration: 0.26,
-            ease: "power2.out",
-            force3D: true,
+        gsap.to(asm, {
+          rotation: dir === 1 ? 4.4 : -4.4,
+          duration: 0.18,
+          delay: 0.03,
+          ease: "power2.out",
+          overwrite: "auto",
+          force3D: true,
+        });
+        // Independent elastic settle so it continues smoothly without blocking rapid clicks
+        tl.call(
+          () => {
+            gsap.to(asm, {
+              rotation: 0,
+              duration: 1.45,
+              ease: "elastic.out(1.02, 0.38)",
+              overwrite: "auto",
+              force3D: true,
+            });
           },
-          0.08
-        );
-        tl.to(
-          asm,
-          {
-            rotation: 0,
-            duration: 1.9,
-            ease: "elastic.out(1.03, 0.34)",
-            force3D: true,
-          },
-          0.44
+          [],
+          0.24
         );
       }
     }
 
-    // 3. Single entering card glides in cleanly behind the shifting card with zero overlap
+    // 3. Single entering card glides in cleanly behind the shifting card
     if (enteringEl) {
       const endT = restTs[transition.entering.toSlot] ?? 0.5;
       const proxy = { t: enterStartT };
@@ -511,35 +520,62 @@ export default function ClotheslineStage({
         proxy,
         {
           t: endT,
-          duration: 0.78,
-          ease: "power3.inOut",
+          duration: SLIDE_DUR,
+          ease: "power3.out",
           onUpdate: () => placeOnCurve(enteringEl, proxy.t),
         },
-        0.1
+        0.05
       );
 
       tl.to(
         enteringEl,
         {
           opacity: 1,
-          duration: 0.26,
+          duration: 0.24,
           ease: "power2.out",
         },
-        0.18
+        0.08
       );
 
       if (asm) {
-        tl.to(
-          asm,
-          {
-            rotation: 0,
-            duration: 1.95,
-            ease: "elastic.out(1.04, 0.34)",
-            force3D: true,
+        tl.call(
+          () => {
+            gsap.to(asm, {
+              rotation: 0,
+              duration: 1.5,
+              ease: "elastic.out(1.03, 0.38)",
+              overwrite: "auto",
+              force3D: true,
+            });
           },
-          0.48
+          [],
+          0.26
         );
       }
+    }
+
+    // 4. Next right-edge peek card glides into place simultaneously (zero post-slide delay!)
+    if (incomingPeekEl && dir === 1 && hadRightPeek) {
+      const proxy = { t: 1.32 };
+      tl.to(
+        proxy,
+        {
+          t: PEEK_T,
+          duration: SLIDE_DUR,
+          ease: "power3.out",
+          onUpdate: () => placeOnCurve(incomingPeekEl, proxy.t),
+        },
+        0.06
+      );
+      tl.to(
+        incomingPeekEl,
+        {
+          opacity: PEEK_OPACITY,
+          duration: 0.26,
+          ease: "power2.out",
+        },
+        0.12
+      );
     }
 
     return () => {
@@ -838,6 +874,38 @@ export default function ClotheslineStage({
                 </div>
               </div>
             </div>
+
+            {/* Incoming right-edge peek card gliding in simultaneously on Next */}
+            {transition.direction === 1 &&
+              transition.incomingPeek &&
+              renderIsTwoUp &&
+              renderSafeW >= 920 &&
+              canStep && (
+                <div
+                  key={`peek-${transition.incomingPeek.key}`}
+                  data-slide-role="peek"
+                  data-step-part="incoming-peek"
+                  aria-hidden="true"
+                  className={styles.slidingCardWrap}
+                  style={{
+                    zIndex: 2,
+                    pointerEvents: "none",
+                    opacity: 0,
+                    ...cardBaseStyle,
+                  }}
+                >
+                  <div className={styles.hangingCardAssembly}>
+                    <ConnectingLoopSvg
+                      idSuffix={`${uidPrefix}-peek-${transition.incomingPeek.key}`}
+                    />
+                    <div className={styles.tagShadowWrap}>
+                      <div className={styles.tagOuterFrame}>
+                        {transition.incomingPeek.node}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
           </>
         ) : (
           <>
