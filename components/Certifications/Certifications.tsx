@@ -5,8 +5,6 @@ import { createPortal } from "react-dom";
 import {
   Building2,
   Calendar,
-  ChevronLeft,
-  ChevronRight,
   Pencil,
   Plus,
   Trash2,
@@ -218,6 +216,7 @@ export default function Certifications({
   isAdmin?: boolean;
   initialCertifications?: CertificationItem[];
 }) {
+  const sectionRef = useRef<HTMLElement>(null);
   const uid = useId().replace(/:/g, "");
   const windowSize = useWindowSize();
   const [startIndex, setStartIndex] = useState(0);
@@ -529,87 +528,111 @@ export default function Certifications({
     (_, offset) => buildEntryForIndex((safeStart + offset) % totalCerts)
   );
 
-  const stepByOne = (dir: 1 | -1) => {
-    if (!canStep || transition) return;
-    const nextStart = (safeStart + dir + totalCerts) % totalCerts;
-    const reducedMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const peekEntry: SlidingCardEntry | null =
+    canStep && visibleCount === 2
+      ? buildEntryForIndex((safeStart + 2) % totalCerts, true)
+      : null;
 
-    // Collapse any open inline certificate before sliding along the wire
-    setExpandedKeys({});
-    setLayoutVersion((v) => v + 1);
+  const stepByOne = useCallback(
+    (dir: 1 | -1) => {
+      if (!canStep || transition) return;
+      const nextStart = (safeStart + dir + totalCerts) % totalCerts;
+      const reducedMotion =
+        typeof window !== "undefined" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    if (reducedMotion) {
-      setStartIndex(nextStart);
-      return;
-    }
+      // Collapse any open inline certificate before sliding along the wire
+      setExpandedKeys({});
+      setLayoutVersion((v) => v + 1);
 
-    transitionNonceRef.current += 1;
-
-    if (visibleCount === 2) {
-      if (dir === 1) {
-        const exitingIdx = safeStart;
-        const shiftingIdx = (safeStart + 1) % totalCerts;
-        const enteringIdx = (safeStart + 2) % totalCerts;
+      if (reducedMotion) {
         setStartIndex(nextStart);
-        setTransition({
-          exiting: { entry: buildEntryForIndex(exitingIdx, true), fromSlot: 0 },
-          shifting: {
-            entry: buildEntryForIndex(shiftingIdx, true),
-            fromSlot: 1,
-            toSlot: 0,
-          },
-          entering: { entry: buildEntryForIndex(enteringIdx, true), toSlot: 1 },
-          direction: 1,
-          nonce: transitionNonceRef.current,
-        });
+        return;
+      }
+
+      transitionNonceRef.current += 1;
+
+      if (visibleCount === 2) {
+        if (dir === 1) {
+          const exitingIdx = safeStart;
+          const shiftingIdx = (safeStart + 1) % totalCerts;
+          const enteringIdx = (safeStart + 2) % totalCerts;
+          setStartIndex(nextStart);
+          setTransition({
+            exiting: { entry: buildEntryForIndex(exitingIdx, true), fromSlot: 0 },
+            shifting: {
+              entry: buildEntryForIndex(shiftingIdx, true),
+              fromSlot: 1,
+              toSlot: 0,
+            },
+            entering: { entry: buildEntryForIndex(enteringIdx, true), toSlot: 1 },
+            direction: 1,
+            nonce: transitionNonceRef.current,
+          });
+        } else {
+          const exitingIdx = (safeStart + 1) % totalCerts;
+          const shiftingIdx = safeStart;
+          const enteringIdx = nextStart;
+          setStartIndex(nextStart);
+          setTransition({
+            exiting: { entry: buildEntryForIndex(exitingIdx, true), fromSlot: 1 },
+            shifting: {
+              entry: buildEntryForIndex(shiftingIdx, true),
+              fromSlot: 0,
+              toSlot: 1,
+            },
+            entering: { entry: buildEntryForIndex(enteringIdx, true), toSlot: 0 },
+            direction: -1,
+            nonce: transitionNonceRef.current,
+          });
+        }
       } else {
-        const exitingIdx = (safeStart + 1) % totalCerts;
-        const shiftingIdx = safeStart;
-        const enteringIdx = nextStart;
         setStartIndex(nextStart);
         setTransition({
-          exiting: { entry: buildEntryForIndex(exitingIdx, true), fromSlot: 1 },
-          shifting: {
-            entry: buildEntryForIndex(shiftingIdx, true),
-            fromSlot: 0,
-            toSlot: 1,
-          },
-          entering: { entry: buildEntryForIndex(enteringIdx, true), toSlot: 0 },
-          direction: -1,
+          exiting: { entry: buildEntryForIndex(safeStart, true), fromSlot: 0 },
+          shifting: null,
+          entering: { entry: buildEntryForIndex(nextStart, true), toSlot: 0 },
+          direction: dir,
           nonce: transitionNonceRef.current,
         });
       }
-    } else {
-      setStartIndex(nextStart);
-      setTransition({
-        exiting: { entry: buildEntryForIndex(safeStart, true), fromSlot: 0 },
-        shifting: null,
-        entering: { entry: buildEntryForIndex(nextStart, true), toSlot: 0 },
-        direction: dir,
-        nonce: transitionNonceRef.current,
-      });
-    }
-  };
+    },
+    [canStep, transition, safeStart, totalCerts, visibleCount, buildEntryForIndex]
+  );
 
-  const handlePrev = () => stepByOne(-1);
-  const handleNext = () => stepByOne(1);
+  const handlePrev = useCallback(() => stepByOne(-1), [stepByOne]);
+  const handleNext = useCallback(() => stepByOne(1), [stepByOne]);
 
-  const handleSelectDot = (targetIdx: number) => {
-    if (!canStep || transition || targetIdx === safeStart) return;
-    const forwardDist = (targetIdx - safeStart + totalCerts) % totalCerts;
-    const backwardDist = (safeStart - targetIdx + totalCerts) % totalCerts;
-    if (forwardDist === 1) {
-      stepByOne(1);
-    } else if (backwardDist === 1) {
-      stepByOne(-1);
-    } else {
-      setExpandedKeys({});
-      setLayoutVersion((v) => v + 1);
-      setStartIndex(targetIdx);
-    }
-  };
+  // Keyboard Left/Right arrow navigation when section is visible in viewport
+  useEffect(() => {
+    if (!canStep || showModal || previewCert) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const sec = sectionRef.current;
+      if (!sec) return;
+      const rect = sec.getBoundingClientRect();
+      const inView = rect.top < window.innerHeight * 0.85 && rect.bottom > window.innerHeight * 0.15;
+      if (!inView) return;
+      e.preventDefault();
+      if (e.key === "ArrowRight") {
+        handleNext();
+      } else {
+        handlePrev();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [canStep, showModal, previewCert, handleNext, handlePrev]);
 
   const handleTransitionComplete = useCallback(() => {
     setTransition(null);
@@ -617,6 +640,7 @@ export default function Certifications({
 
   return (
     <section
+      ref={sectionRef}
       id="certifications"
       className={styles.certificationsSection}
       data-admin={isAdmin ? "true" : undefined}
@@ -647,68 +671,18 @@ export default function Certifications({
         {certifications.length === 0 ? (
           <div className={styles.emptyState}>No certifications listed yet.</div>
         ) : (
-          <>
-            <ClotheslineStage
-              items={activeEntries}
-              transition={transition}
-              onTransitionComplete={handleTransitionComplete}
-              canStep={canStep}
-              isAdmin={isAdmin}
-              uidPrefix={uid}
-              layoutVersion={layoutVersion}
-              onSwipeNext={handleNext}
-              onSwipePrev={handlePrev}
-            />
-
-            {canStep && (
-              <div
-                className={styles.switcherBar}
-                role="navigation"
-                aria-label="Certifications carousel navigation"
-              >
-                <button
-                  type="button"
-                  className={styles.switchBtn}
-                  onClick={handlePrev}
-                  aria-label="Previous certification"
-                >
-                  <ChevronLeft size={15} />
-                  <span>Prev</span>
-                </button>
-
-                <div className={styles.switchCenter}>
-                  <div className={styles.switchDots}>
-                    {Array.from({ length: totalCerts }, (_, idx) => (
-                      <button
-                        key={`cert-dot-${idx}`}
-                        type="button"
-                        className={`${styles.switchDot} ${
-                          idx === safeStart ? styles.switchDotActive : ""
-                        }`}
-                        onClick={() => handleSelectDot(idx)}
-                        aria-label={`Show certification ${idx + 1}`}
-                        aria-current={idx === safeStart ? "true" : undefined}
-                      />
-                    ))}
-                  </div>
-                  <span className={styles.switchCounter}>
-                    {String(safeStart + 1).padStart(2, "0")} /{" "}
-                    {String(totalCerts).padStart(2, "0")}
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  className={styles.switchBtn}
-                  onClick={handleNext}
-                  aria-label="Next certification"
-                >
-                  <span>Next</span>
-                  <ChevronRight size={15} />
-                </button>
-              </div>
-            )}
-          </>
+          <ClotheslineStage
+            items={activeEntries}
+            peekEntry={peekEntry}
+            transition={transition}
+            onTransitionComplete={handleTransitionComplete}
+            canStep={canStep}
+            isAdmin={isAdmin}
+            uidPrefix={uid}
+            layoutVersion={layoutVersion}
+            onSwipeNext={handleNext}
+            onSwipePrev={handlePrev}
+          />
         )}
       </div>
 

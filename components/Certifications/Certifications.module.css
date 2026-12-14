@@ -133,9 +133,75 @@
 .clotheslineStage {
   position: relative;
   width: 100%;
-  max-width: 880px;
+  max-width: 1020px;
   margin: 0 auto;
   touch-action: pan-y;
+}
+
+.clotheslineStageInteractive {
+  cursor: grab;
+}
+
+.clotheslineStageDragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.sideNavBtn {
+  position: absolute;
+  top: 215px;
+  transform: translateY(-50%);
+  z-index: 8;
+  width: 40px;
+  height: 56px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  opacity: 0.52;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: opacity 0.22s ease, color 0.22s ease, transform 0.22s ease;
+}
+
+.sideNavPrev {
+  left: 10px;
+}
+
+.sideNavNext {
+  right: 10px;
+}
+
+.sideNavBtn:hover {
+  opacity: 1;
+  color: var(--text-primary);
+}
+
+.sideNavPrev:hover {
+  transform: translateY(-50%) translateX(-2px);
+}
+
+.sideNavNext:hover {
+  transform: translateY(-50%) translateX(2px);
+}
+
+@media (max-width: 640px) {
+  .sideNavBtn {
+    width: 30px;
+    height: 44px;
+    top: 195px;
+    opacity: 0.45;
+  }
+
+  .sideNavPrev {
+    left: -4px;
+  }
+
+  .sideNavNext {
+    right: -4px;
+  }
 }
 
 .clotheslineSvg {
@@ -158,15 +224,15 @@
   -webkit-mask-image: linear-gradient(
     90deg,
     transparent 0%,
-    #000 3.5%,
-    #000 96.5%,
+    #000 6%,
+    #000 94%,
     transparent 100%
   );
   mask-image: linear-gradient(
     90deg,
     transparent 0%,
-    #000 3.5%,
-    #000 96.5%,
+    #000 6%,
+    #000 94%,
     transparent 100%
   );
 }

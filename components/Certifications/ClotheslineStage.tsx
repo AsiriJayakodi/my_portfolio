@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import styles from "./Certifications.module.css";
@@ -24,6 +25,7 @@ export interface StepTransitionState {
 
 interface ClotheslineStageProps {
   items: SlidingCardEntry[];
+  peekEntry?: SlidingCardEntry | null;
   transition: StepTransitionState | null;
   onTransitionComplete: () => void;
   canStep: boolean;
@@ -37,6 +39,8 @@ interface ClotheslineStageProps {
 const LOOP_HEIGHT_PX = 28;
 const CARD_GAP_PX = 36;
 const MAX_DESKTOP_CARD_W = 374;
+const PEEK_T = 1.105;
+const PEEK_OPACITY = 0.3;
 
 /**
  * Exact quadratic Bezier curve Y for the clothesline SVG:
@@ -184,6 +188,7 @@ function ConnectingLoopSvg({ idSuffix }: { idSuffix: string }) {
 
 export default function ClotheslineStage({
   items,
+  peekEntry = null,
   transition,
   onTransitionComplete,
   canStep,
@@ -199,6 +204,7 @@ export default function ClotheslineStage({
   const [stageWidth, setStageWidth] = useState(1120);
   const [stageHeight, setStageHeight] = useState(460);
   const [equalCardHeight, setEqualCardHeight] = useState<number | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
 
   const isAnimatingSlideRef = useRef<boolean>(false);
   const activeTlRef = useRef<gsap.core.Timeline | null>(null);
@@ -231,7 +237,9 @@ export default function ClotheslineStage({
       trackEl.querySelectorAll<HTMLElement>("[data-slide-role='active']")
     );
     const allWraps = Array.from(
-      trackEl.querySelectorAll<HTMLElement>("[data-slide-role]")
+      trackEl.querySelectorAll<HTMLElement>(
+        "[data-slide-role='active'], [data-slide-role='outgoing']"
+      )
     );
     if (activeWraps.length === 0) return;
 
@@ -296,7 +304,7 @@ export default function ClotheslineStage({
     const activeWraps = Array.from(
       trackEl.querySelectorAll<HTMLElement>("[data-slide-role='active']")
     );
-    const { safeW, cardWidth, restTs } = getLayoutMetrics(
+    const { safeW, cardWidth, restTs, isTwoUp } = getLayoutMetrics(
       stageWidth,
       activeWraps.length
     );
@@ -312,8 +320,28 @@ export default function ClotheslineStage({
       });
     });
 
+    const peekWrap = trackEl.querySelector<HTMLElement>("[data-slide-role='peek']");
+    if (peekWrap && isTwoUp && safeW >= 920) {
+      gsap.set(peekWrap, {
+        x: PEEK_T * safeW - cardWidth / 2,
+        y: getCurveY(PEEK_T) + LOOP_HEIGHT_PX,
+        width: cardWidth,
+        force3D: true,
+      });
+      gsap.fromTo(
+        peekWrap,
+        { opacity: 0 },
+        {
+          opacity: PEEK_OPACITY,
+          duration: 0.42,
+          ease: "power2.out",
+          overwrite: "auto",
+        }
+      );
+    }
+
     measureActiveHeight();
-  }, [stageWidth, items, transition, layoutVersion, measureActiveHeight]);
+  }, [stageWidth, items, peekEntry, transition, layoutVersion, measureActiveHeight]);
 
   useEffect(() => {
     const trackEl = trackRef.current;
@@ -343,11 +371,12 @@ export default function ClotheslineStage({
     isAnimatingSlideRef.current = true;
 
     const slotCount = transition.shifting ? 2 : 1;
-    const { safeW, cardWidth, restTs } = getLayoutMetrics(stageWidth, slotCount);
+    const { safeW, cardWidth, restTs, isTwoUp } = getLayoutMetrics(stageWidth, slotCount);
     const dir = transition.direction; // +1 = Next (move left), -1 = Prev (move right)
+    const hadRightPeek = isTwoUp && safeW >= 920 && canStep;
 
-    const exitTargetT = dir === 1 ? -0.26 : 1.26;
-    const enterStartT = dir === 1 ? 1.26 : -0.26;
+    const exitTargetT = dir === 1 ? -0.26 : hadRightPeek ? PEEK_T : 1.26;
+    const enterStartT = dir === 1 ? (hadRightPeek ? PEEK_T : 1.26) : -0.26;
 
     const exitingEl = trackEl.querySelector<HTMLElement>("[data-step-part='exiting']");
     const shiftingEl = trackEl.querySelector<HTMLElement>("[data-step-part='shifting']");
@@ -376,7 +405,7 @@ export default function ClotheslineStage({
 
     if (enteringEl) {
       placeOnCurve(enteringEl, enterStartT);
-      gsap.set(enteringEl, { opacity: 0 });
+      gsap.set(enteringEl, { opacity: dir === 1 && hadRightPeek ? PEEK_OPACITY : 0 });
       const asm = enteringEl.querySelector<HTMLElement>("[data-hanging-assembly='true']");
       if (asm) gsap.set(asm, { rotation: dir === 1 ? -6.2 : 6.2, force3D: true });
     }
@@ -422,11 +451,11 @@ export default function ClotheslineStage({
       tl.to(
         exitingEl,
         {
-          opacity: 0,
-          duration: 0.24,
-          ease: "power1.in",
+          opacity: dir === -1 && hadRightPeek ? PEEK_OPACITY : 0,
+          duration: 0.28,
+          ease: "power1.inOut",
         },
-        0.48
+        0.46
       );
     }
 
@@ -517,7 +546,7 @@ export default function ClotheslineStage({
       tl.kill();
       isAnimatingSlideRef.current = false;
     };
-  }, [transition, stageWidth, onTransitionComplete]);
+  }, [transition, stageWidth, canStep, onTransitionComplete]);
 
   // Repeated bidirectional ScrollTrigger swing + live scroll-velocity inertia
   useEffect(() => {
@@ -629,9 +658,11 @@ export default function ClotheslineStage({
     const target = e.target as HTMLElement | null;
     if (target?.closest("button, a, input, textarea")) return;
     pointerStartRef.current = { x: e.clientX, y: e.clientY };
+    setIsDragging(true);
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    setIsDragging(false);
     if (!pointerStartRef.current || !canStep) return;
     const dx = e.clientX - pointerStartRef.current.x;
     const dy = e.clientY - pointerStartRef.current.y;
@@ -648,10 +679,14 @@ export default function ClotheslineStage({
 
   const handlePointerCancel = () => {
     pointerStartRef.current = null;
+    setIsDragging(false);
   };
 
   const renderSlotCount = transition ? (transition.shifting ? 2 : 1) : items.length;
-  const { cardWidth: renderCardWidth } = getLayoutMetrics(stageWidth, renderSlotCount);
+  const { safeW: renderSafeW, cardWidth: renderCardWidth, isTwoUp: renderIsTwoUp } =
+    getLayoutMetrics(stageWidth, renderSlotCount);
+  const showRightPeek =
+    !transition && Boolean(peekEntry) && renderIsTwoUp && renderSafeW >= 920 && canStep;
 
   const cardBaseStyle: React.CSSProperties = {
     width: `${renderCardWidth}px`,
@@ -661,11 +696,37 @@ export default function ClotheslineStage({
   return (
     <div
       ref={stageRef}
-      className={styles.clotheslineStage}
+      className={`${styles.clotheslineStage} ${
+        canStep ? styles.clotheslineStageInteractive : ""
+      } ${isDragging ? styles.clotheslineStageDragging : ""}`}
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerCancel}
+      onPointerLeave={handlePointerCancel}
     >
+      {/* Bare minimal edge chevrons (Option 1 + Option 3 blend) */}
+      {canStep && (
+        <>
+          <button
+            type="button"
+            className={`${styles.sideNavBtn} ${styles.sideNavPrev}`}
+            onClick={onSwipePrev}
+            aria-label="Previous certification"
+            title="Previous certification"
+          >
+            <ChevronLeft size={26} strokeWidth={1.65} />
+          </button>
+          <button
+            type="button"
+            className={`${styles.sideNavBtn} ${styles.sideNavNext}`}
+            onClick={onSwipeNext}
+            aria-label="Next certification"
+            title="Next certification"
+          >
+            <ChevronRight size={26} strokeWidth={1.65} />
+          </button>
+        </>
+      )}
       {/* Persistent shared gently curved horizontal clothesline */}
       <svg
         className={styles.clotheslineSvg}
@@ -779,24 +840,47 @@ export default function ClotheslineStage({
             </div>
           </>
         ) : (
-          items.map((entry, idx) => (
-            <div
-              key={`card-${entry.key}`}
-              data-slide-role="active"
-              className={styles.slidingCardWrap}
-              style={{ zIndex: 4, ...cardBaseStyle }}
-            >
+          <>
+            {items.map((entry, idx) => (
               <div
-                data-hanging-assembly="true"
-                className={styles.hangingCardAssembly}
+                key={`card-${entry.key}`}
+                data-slide-role="active"
+                className={styles.slidingCardWrap}
+                style={{ zIndex: 4, ...cardBaseStyle }}
               >
-                <ConnectingLoopSvg idSuffix={`${uidPrefix}-rest-${entry.key}-${idx}`} />
-                <div className={styles.tagShadowWrap}>
-                  <div className={styles.tagOuterFrame}>{entry.node}</div>
+                <div
+                  data-hanging-assembly="true"
+                  className={styles.hangingCardAssembly}
+                >
+                  <ConnectingLoopSvg idSuffix={`${uidPrefix}-rest-${entry.key}-${idx}`} />
+                  <div className={styles.tagShadowWrap}>
+                    <div className={styles.tagOuterFrame}>{entry.node}</div>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))
+            ))}
+            {showRightPeek && peekEntry && (
+              <div
+                key={`peek-${peekEntry.key}`}
+                data-slide-role="peek"
+                aria-hidden="true"
+                className={styles.slidingCardWrap}
+                style={{
+                  zIndex: 2,
+                  pointerEvents: "none",
+                  opacity: 0,
+                  ...cardBaseStyle,
+                }}
+              >
+                <div className={styles.hangingCardAssembly}>
+                  <ConnectingLoopSvg idSuffix={`${uidPrefix}-peek-${peekEntry.key}`} />
+                  <div className={styles.tagShadowWrap}>
+                    <div className={styles.tagOuterFrame}>{peekEntry.node}</div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>
