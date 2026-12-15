@@ -156,6 +156,7 @@ export default function Hero3DBackground() {
   const pointerRef = useRef({ x: 0, y: 0 });
   const [isLight, setIsLight] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [isActive, setIsActive] = useState(true);
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -175,6 +176,17 @@ export default function Hero3DBackground() {
       attributeFilter: ["data-theme"],
     });
 
+    const syncActive = () => {
+      const tabVisible = document.visibilityState !== "hidden";
+      const nearHero = window.scrollY < window.innerHeight * 1.25;
+      const next = tabVisible && nearHero;
+      setIsActive((prev) => (prev === next ? prev : next));
+    };
+    syncActive();
+    window.addEventListener("scroll", syncActive, { passive: true });
+    window.addEventListener("resize", syncActive, { passive: true });
+    document.addEventListener("visibilitychange", syncActive);
+
     const onPointerMove = (e: PointerEvent) => {
       pointerRef.current.x = (e.clientX / window.innerWidth) * 2 - 1;
       pointerRef.current.y = (e.clientY / window.innerHeight) * 2 - 1;
@@ -184,6 +196,9 @@ export default function Hero3DBackground() {
     return () => {
       media.removeEventListener("change", updateMotion);
       observer.disconnect();
+      window.removeEventListener("scroll", syncActive);
+      window.removeEventListener("resize", syncActive);
+      document.removeEventListener("visibilitychange", syncActive);
       window.removeEventListener("pointermove", onPointerMove);
     };
   }, []);
@@ -205,6 +220,7 @@ export default function Hero3DBackground() {
       }}
     >
       <Canvas
+        frameloop={isActive ? "always" : "never"}
         dpr={[1, 1.5]}
         camera={{ position: [0, 0, 7.5], fov: 50 }}
         gl={{ alpha: true, antialias: false, powerPreference: "high-performance" }}

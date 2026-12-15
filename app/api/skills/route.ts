@@ -2,6 +2,14 @@ import { NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/db';
 import Skill from '@/models/Skill';
 import { checkAdminSession } from '@/lib/auth';
+import { getCached, setCached, invalidateCache } from '@/lib/serverCache';
+
+const SKILLS_CACHE_KEY = 'api:skills';
+const SKILLS_CACHE_TTL_MS = 60 * 1000;
+const PUBLIC_CACHE_HEADERS = {
+  'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+};
+let checkedLegacyJavaCpp = false;
 
 const DEFAULT_SKILLS = [
   // Programming
@@ -46,6 +54,11 @@ const DEFAULT_SKILLS = [
 
 export async function GET() {
   try {
+    const cached = getCached<unknown[]>(SKILLS_CACHE_KEY);
+    if (cached) {
+      return NextResponse.json(cached, { headers: PUBLIC_CACHE_HEADERS });
+    }
+
     try {
       await connectToDatabase();
     } catch (dbError) {
@@ -53,58 +66,57 @@ export async function GET() {
       return NextResponse.json(DEFAULT_SKILLS);
     }
 
-    // Dynamic Database Migration: Split 'Java / C++' skill if found
-    const legacyJavaCpp = await Skill.findOne({ name: /Java\s*\/\s*C\+\+/i });
-    if (legacyJavaCpp) {
-      console.log("Migration: Splitting legacy 'Java / C++' skill into standalone Java and C++ skills...");
-      await Skill.findByIdAndDelete(legacyJavaCpp._id);
-      
-      // Insert standalone Java skill
-      await Skill.create({
-        name: 'Java',
-        category: 'Backend',
-        description: 'Object-oriented programming language.',
-        displayOrder: 4,
-        isActive: true,
-        cat: 'Backend',
-        level: 80,
-        color: '#6366f1'
-      });
+    // One-time migration check per server instance (avoids full regex scan on every request)
+    if (!checkedLegacyJavaCpp) {
+      checkedLegacyJavaCpp = true;
+      const legacyJavaCpp = await Skill.findOne({ name: /Java\s*\/\s*C\+\+/i }).lean<{ _id: unknown }>();
+      if (legacyJavaCpp) {
+        console.log("Migration: Splitting legacy 'Java / C++' skill into standalone Java and C++ skills...");
+        await Skill.findByIdAndDelete(legacyJavaCpp._id);
 
-      // Insert standalone C++ skill
-      await Skill.create({
-        name: 'C++',
-        category: 'Backend',
-        description: 'Systems and application programming language.',
-        displayOrder: 5,
-        isActive: true,
-        cat: 'Backend',
-        level: 75,
-        color: '#6366f1'
-      });
+        await Skill.create({
+          name: 'Java',
+          category: 'Backend',
+          description: 'Object-oriented programming language.',
+          displayOrder: 4,
+          isActive: true,
+          cat: 'Backend',
+          level: 80,
+          color: '#6366f1'
+        });
+
+        await Skill.create({
+          name: 'C++',
+          category: 'Backend',
+          description: 'Systems and application programming language.',
+          displayOrder: 5,
+          isActive: true,
+          cat: 'Backend',
+          level: 75,
+          color: '#6366f1'
+        });
+      }
     }
 
-    let skills = await Skill.find({}).sort({ displayOrder: 1 });
+    let skills = await Skill.find({}).sort({ displayOrder: 1 }).lean<Array<Record<string, unknown>>>();
     if (skills.length === 0) {
       console.log("Skills collection is empty. Seeding defaults...");
       await Skill.insertMany(DEFAULT_SKILLS);
-      skills = await Skill.find({}).sort({ displayOrder: 1 });
+      skills = await Skill.find({}).sort({ displayOrder: 1 }).lean<Array<Record<string, unknown>>>();
     }
 
     // Map old format data on-the-fly to support legacy database documents
-    const mappedSkills = skills.map(s => {
-      const obj = s.toObject ? s.toObject() : s;
-      return {
-        _id: obj._id,
-        name: obj.name,
-        category: obj.category || obj.cat || 'Frontend',
-        description: obj.description || '',
-        displayOrder: obj.displayOrder ?? (obj.level ? 100 - obj.level : 0),
-        isActive: obj.isActive ?? true
-      };
-    });
+    const mappedSkills = skills.map((obj) => ({
+      _id: obj._id,
+      name: obj.name,
+      category: obj.category || obj.cat || 'Frontend',
+      description: obj.description || '',
+      displayOrder: obj.displayOrder ?? (typeof obj.level === 'number' ? 100 - obj.level : 0),
+      isActive: obj.isActive ?? true
+    }));
 
-    return NextResponse.json(mappedSkills);
+    setCached(SKILLS_CACHE_KEY, mappedSkills, SKILLS_CACHE_TTL_MS);
+    return NextResponse.json(mappedSkills, { headers: PUBLIC_CACHE_HEADERS });
   } catch (error) {
     console.error("Failed to fetch skills:", error);
     return NextResponse.json({ error: "Failed to fetch skills" }, { status: 500 });
@@ -121,6 +133,7 @@ export async function POST(request: Request) {
     await connectToDatabase();
     const body = await request.json();
     const newSkill = await Skill.create(body);
+    invalidateCache(SKILLS_CACHE_KEY);
 
     return NextResponse.json(newSkill, { status: 201 });
   } catch (error) {

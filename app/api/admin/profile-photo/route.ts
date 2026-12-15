@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/db';
 import Profile from '@/models/Profile';
 import { checkAdminSession } from '@/lib/auth';
+import { invalidateCache } from '@/lib/serverCache';
 
 const DEFAULT_AVATAR = "/api/assets/profile.webp";
 
@@ -53,6 +54,9 @@ export async function POST(request: Request) {
       { new: true, upsert: true }
     );
 
+    invalidateCache('ssr:home');
+    invalidateCache('api:profile');
+    invalidateCache('site:asset:');
     return NextResponse.json({
       success: true,
       avatarUrl: base64Image,
@@ -82,6 +86,10 @@ export async function DELETE() {
       { $set: { avatarUrl: DEFAULT_AVATAR } },
       { new: true, upsert: true }
     );
+
+    invalidateCache('ssr:home');
+    invalidateCache('api:profile');
+    invalidateCache('site:asset:');
 
     return NextResponse.json({
       success: true,

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/db';
 import BlogArticle from '@/models/BlogArticle';
 import { checkAdminSession } from '@/lib/auth';
+import { invalidateCache } from '@/lib/serverCache';
 
 export async function PUT(
   request: Request,
@@ -26,6 +27,7 @@ export async function PUT(
       return NextResponse.json({ error: 'Item not found' }, { status: 404 });
     }
 
+    invalidateCache('api:blogs-articles');
     return NextResponse.json(updatedItem);
   } catch (error) {
     console.error('Failed to update blog/article:', error);
@@ -52,6 +54,7 @@ export async function DELETE(
       console.warn('Error or invalid ID in BlogArticle delete:', err);
     }
 
+    invalidateCache('api:blogs-articles');
     return NextResponse.json({ success: true, message: 'Item deleted successfully' });
   } catch (error) {
     console.error('Failed to delete blog/article:', error);

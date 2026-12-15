@@ -601,45 +601,52 @@
   letter-spacing: 0.08em;
 }
 
-/* Cleanly spaced close around the portrait (no card overlap) */
-.leftTop {
-  top: 20%;
-  left: 11%;
+/* Balanced 7-card interleaved stagger around the portrait (4 left, 3 right — no overlap) */
+.left1 {
+  top: 11%;
+  left: 10%;
   z-index: 6;
   --card-rot: -2deg;
 }
 
-.leftMid {
-  top: 46%;
-  left: 17%;
+.left2 {
+  top: 31%;
+  left: 15%;
   z-index: 14;
   --card-rot: 1.4deg;
 }
 
-.leftBot {
-  top: 72%;
-  left: 10%;
+.left3 {
+  top: 52%;
+  left: 8%;
   z-index: 12;
   --card-rot: -1.5deg;
 }
 
-.rightTop {
+.left4 {
+  top: 72%;
+  left: 14%;
+  z-index: 11;
+  --card-rot: 1.3deg;
+}
+
+.right1 {
   top: 20%;
   right: 11%;
   z-index: 13;
   --card-rot: 2deg;
 }
 
-.rightMid {
-  top: 46%;
-  right: 17%;
+.right2 {
+  top: 44%;
+  right: 15%;
   z-index: 15;
   --card-rot: -1.4deg;
 }
 
-.rightBot {
-  top: 72%;
-  right: 10%;
+.right3 {
+  top: 68%;
+  right: 9%;
   z-index: 6;
   --card-rot: 1.6deg;
 }
@@ -662,6 +669,7 @@
   align-items: center;
   gap: 8px;
   max-width: 680px;
+  pointer-events: none;
   will-change: transform, opacity;
   transform:
     translate3d(0, calc(var(--hero-p, 0) * 44px), 0)
@@ -675,6 +683,7 @@
   justify-content: center;
   gap: 14px;
   flex-wrap: wrap;
+  pointer-events: auto;
 }
 
 .nameHeading {
@@ -710,6 +719,7 @@
   gap: 14px;
   flex-wrap: wrap;
   margin-top: 6px;
+  pointer-events: auto;
 }
 
 @media (max-width: 960px) {
@@ -731,33 +741,38 @@
     width: clamp(134px, 23vw, 170px);
   }
 
-  .leftTop {
-    top: 14%;
+  .left1 {
+    top: 8%;
     left: 2%;
   }
 
-  .leftMid {
-    top: 44%;
+  .left2 {
+    top: 29%;
     left: 5%;
   }
 
-  .leftBot {
-    top: 74%;
+  .left3 {
+    top: 51%;
     left: 1%;
   }
 
-  .rightTop {
-    top: 14%;
+  .left4 {
+    top: 72%;
+    left: 4%;
+  }
+
+  .right1 {
+    top: 18%;
     right: 2%;
   }
 
-  .rightMid {
+  .right2 {
     top: 44%;
     right: 5%;
   }
 
-  .rightBot {
-    top: 74%;
+  .right3 {
+    top: 69%;
     right: 1%;
   }
 
@@ -811,33 +826,38 @@
     font-size: 8.5px;
   }
 
-  .leftTop {
-    top: 12%;
+  .left1 {
+    top: 6%;
     left: 0;
   }
 
-  .leftMid {
-    top: 41%;
+  .left2 {
+    top: 27%;
     left: 1%;
   }
 
-  .leftBot {
-    top: 70%;
+  .left3 {
+    top: 49%;
     left: 0;
   }
 
-  .rightTop {
-    top: 12%;
+  .left4 {
+    top: 70%;
+    left: 1%;
+  }
+
+  .right1 {
+    top: 16%;
     right: 0;
   }
 
-  .rightMid {
-    top: 41%;
+  .right2 {
+    top: 42%;
     right: 1%;
   }
 
-  .rightBot {
-    top: 70%;
+  .right3 {
+    top: 68%;
     right: 0;
   }
 

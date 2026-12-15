@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/db';
 import Profile from '@/models/Profile';
 import { checkAdminSession } from '@/lib/auth';
+import { getCached, setCached, invalidateCache } from '@/lib/serverCache';
 
 const DEFAULT_PROFILE = {
   name: "Asiri Indrajith Jayakodi",
@@ -32,6 +33,15 @@ const DEFAULT_PROFILE = {
 
 export async function GET() {
   try {
+    const cachedProfile = getCached<Record<string, unknown>>('api:profile');
+    if (cachedProfile) {
+      return NextResponse.json(cachedProfile, {
+        headers: {
+          'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+        },
+      });
+    }
+
     try {
       await connectToDatabase();
     } catch (dbError) {
@@ -53,6 +63,8 @@ export async function GET() {
     if (!profileObj.avatarUrl || profileObj.avatarUrl.includes('avatars.githubusercontent.com')) {
       profileObj.avatarUrl = DEFAULT_PROFILE.avatarUrl;
     }
+
+    setCached('api:profile', profileObj, 60 * 1000);
 
     return NextResponse.json(profileObj, {
       headers: {
@@ -82,6 +94,8 @@ export async function PUT(request: Request) {
       profile = await Profile.create(body);
     }
 
+    invalidateCache('ssr:home');
+    invalidateCache('api:profile');
     return NextResponse.json(profile);
   } catch (error) {
     console.error("Failed to update profile:", error);

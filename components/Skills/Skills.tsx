@@ -133,18 +133,19 @@ export default function Skills({
   const [formActive, setFormActive] = useState(true);
   const [formCat, setFormCat] = useState('');
 
-  const loadData = async () => {
+  const loadData = async (forceRefresh = false) => {
     try {
-      // Load categories
-      const catRes = await fetch('/api/categories');
-      let loadedCats: CategoryData[] = [];
+      const fetchInit = isAdmin || forceRefresh ? { cache: 'no-store' as const } : undefined;
+      const [catRes, skillRes] = await Promise.all([
+        fetch('/api/categories', fetchInit),
+        fetch('/api/skills', fetchInit),
+      ]);
+
       if (catRes.ok) {
-        loadedCats = await catRes.json();
+        const loadedCats: CategoryData[] = await catRes.json();
         setCategories(loadedCats);
       }
 
-      // Load skills
-      const skillRes = await fetch('/api/skills');
       if (skillRes.ok) {
         const skillData = await skillRes.json();
         setSkills(skillData);

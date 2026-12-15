@@ -2,8 +2,15 @@ import { NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/db';
 import BlogArticle from '@/models/BlogArticle';
 import { checkAdminSession } from '@/lib/auth';
+import { getCached, setCached, invalidateCache } from '@/lib/serverCache';
 
 export const dynamic = 'force-dynamic';
+
+const BLOGS_CACHE_KEY = 'api:blogs-articles';
+const BLOGS_CACHE_TTL_MS = 60 * 1000;
+const PUBLIC_CACHE_HEADERS = {
+  'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+};
 
 const DEFAULT_ITEMS = [
   {
@@ -24,6 +31,11 @@ const DEFAULT_ITEMS = [
 
 export async function GET() {
   try {
+    const cached = getCached<unknown[]>(BLOGS_CACHE_KEY);
+    if (cached) {
+      return NextResponse.json(cached, { headers: PUBLIC_CACHE_HEADERS });
+    }
+
     try {
       await connectToDatabase();
     } catch (dbError) {
@@ -31,8 +43,9 @@ export async function GET() {
       return NextResponse.json([]);
     }
 
-    const items = await BlogArticle.find({}).sort({ createdAt: -1 });
-    return NextResponse.json(items);
+    const items = await BlogArticle.find({}).sort({ createdAt: -1 }).lean();
+    setCached(BLOGS_CACHE_KEY, items, BLOGS_CACHE_TTL_MS);
+    return NextResponse.json(items, { headers: PUBLIC_CACHE_HEADERS });
   } catch (error) {
     console.error("Failed to fetch blogs/articles:", error);
     return NextResponse.json({ error: "Failed to fetch items" }, { status: 500 });
@@ -49,6 +62,7 @@ export async function POST(request: Request) {
     await connectToDatabase();
     const body = await request.json();
     const newItem = await BlogArticle.create(body);
+    invalidateCache(BLOGS_CACHE_KEY);
 
     return NextResponse.json(newItem, { status: 201 });
   } catch (error) {

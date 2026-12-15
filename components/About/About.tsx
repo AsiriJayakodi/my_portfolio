@@ -50,12 +50,6 @@ const FALLBACK_EDUCATION = [
   { title: "G.C.E. Ordinary Level (2019)", subtitle: "9 A's" }
 ];
 
-const FALLBACK_CERTIFICATIONS = [
-  "Certificate Course in Web Development (CODL, Univ. of Moratuwa)",
-  "Certificate Course in Computer Application Assistant (YES Computer Institute)",
-  "Certificate Course in Web Design for Beginners (Sololearn)"
-];
-
 const FALLBACK_SOFT_SKILLS = ["Leadership", "Problem-Solving", "Time Management", "Presentation Skills", "Critical Thinking"];
 
 export default function About({
@@ -76,7 +70,6 @@ export default function About({
   // Left Column Education Pane State
   const [formCgpaVal, setFormCgpaVal] = useState('');
   const [formCgpaLabel, setFormCgpaLabel] = useState('');
-  const [formCertifications, setFormCertifications] = useState('');
   const [formEducation, setFormEducation] = useState<IEducation[]>([]);
 
   // Right Column Bio Pane State
@@ -105,7 +98,6 @@ export default function About({
     if (profile) {
       setFormCgpaVal(profile.cgpaVal || '3.27 CGPA');
       setFormCgpaLabel(profile.cgpaLabel || 'University of Moratuwa');
-      setFormCertifications(profile.certifications ? profile.certifications.join(', ') : FALLBACK_CERTIFICATIONS.join(', '));
       setFormEducation(profile.education && profile.education.length > 0 ? [...profile.education] : [...FALLBACK_EDUCATION]);
     }
     setShowEduModal(true);
@@ -181,11 +173,9 @@ export default function About({
 
   const handleEduSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const certificationsArray = formCertifications.split(',').map(c => c.trim()).filter(c => c.length > 0);
     saveProfileUpdate({
       cgpaVal: formCgpaVal,
       cgpaLabel: formCgpaLabel,
-      certifications: certificationsArray,
       education: formEducation.filter(edu => edu.title.trim().length > 0)
     });
   };
@@ -201,7 +191,6 @@ export default function About({
 
   // Safe checks for arrays and CGPA details
   const educationJourney = profile?.education && profile.education.length > 0 ? profile.education : FALLBACK_EDUCATION;
-  const certificationsList = profile?.certifications && profile.certifications.length > 0 ? profile.certifications : FALLBACK_CERTIFICATIONS;
   const softSkillsList = profile?.softSkills && profile.softSkills.length > 0 ? profile.softSkills : FALLBACK_SOFT_SKILLS;
   const cgpaValueText = profile?.cgpaVal || "3.27 CGPA";
   const cgpaLabelText = profile?.cgpaLabel || "University of Moratuwa";
@@ -268,17 +257,6 @@ export default function About({
                     <p>{edu.subtitle}</p>
                   </div>
                 ))}
-
-                <div
-                  className={styles.eduItem}
-                  style={{ transitionDelay: `${0.12 + educationJourney.length * 0.1}s` }}
-                >
-                  <div className={styles.eduDot} />
-                  <h4>Certifications</h4>
-                  {certificationsList.map((cert, idx) => (
-                    <p key={idx}>• {cert}</p>
-                  ))}
-                </div>
               </div>
             </div>
 
@@ -333,7 +311,7 @@ export default function About({
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0, 0, 0, 0.75)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyItems: 'center', justifyContent: 'center', zIndex: 10000, padding: '24px' }}>
           <div style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', borderRadius: '16px', maxWidth: '580px', width: '100%', padding: '28px', color: 'var(--text-primary)', fontFamily: 'var(--font-sans)' }}>
             <h3 style={{ fontSize: '20px', margin: '0 0 20px', color: 'var(--text-primary)', fontFamily: 'var(--font-heading)', fontWeight: '700', letterSpacing: '-0.01em' }}>
-              Education &amp; Certifications Settings
+              Education Journey Settings
             </h3>
             <form onSubmit={handleEduSubmit}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', maxHeight: '65vh', overflowY: 'auto', paddingRight: '8px' }}>
@@ -360,18 +338,6 @@ export default function About({
                       onChange={e => setFormCgpaLabel(e.target.value)}
                     />
                   </div>
-                </div>
-
-                {/* Certifications */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <label style={{ fontSize: '11px', color: 'var(--text-secondary)', textTransform: 'uppercase', fontFamily: 'var(--font-mono)' }}>Certifications (Comma-separated)</label>
-                  <input
-                    type="text"
-                    required
-                    style={{ padding: '10px', background: 'var(--input-bg)', border: '1px solid var(--border-color)', borderRadius: '6px', color: 'var(--text-primary)', fontSize: '14px', outline: 'none' }}
-                    value={formCertifications}
-                    onChange={e => setFormCertifications(e.target.value)}
-                  />
                 </div>
 
                 {/* Dynamic Education list */}

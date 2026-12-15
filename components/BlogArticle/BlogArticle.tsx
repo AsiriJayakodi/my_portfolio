@@ -2,6 +2,7 @@
 import styles from './BlogArticle.module.css';
 import { useRef, useEffect, useState, useCallback } from 'react';
 import { ArrowUpRight, FolderOpen, MoveHorizontal } from 'lucide-react';
+import { optimizeCloudinaryUrl } from '@/lib/imageOptimize';
 
 interface BlogArticleData {
   _id?: string;
@@ -98,9 +99,11 @@ function FolderArticleCard({
           {hasImage ? (
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
-              src={item.image}
+              src={optimizeCloudinaryUrl(item.image, 900, 'auto:good')}
               alt={item.title}
               draggable={false}
+              loading="lazy"
+              decoding="async"
               className={styles.image}
               onError={() => setFailedSrc(item.image)}
             />
@@ -195,7 +198,7 @@ export default function BlogArticle({ isAdmin = false }: { isAdmin?: boolean }) 
 
   useEffect(() => {
     let active = true;
-    fetch('/api/blogs-articles', { cache: 'no-store' })
+    fetch('/api/blogs-articles', isAdmin ? { cache: 'no-store' } : undefined)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (active && data) {
@@ -213,7 +216,7 @@ export default function BlogArticle({ isAdmin = false }: { isAdmin?: boolean }) 
     return () => {
       active = false;
     };
-  }, []);
+  }, [isAdmin]);
 
   // Continuous scroll-linked pack/spread animation (--scroll-open: 0 -> 1 on scroll down, 1 -> 0 on scroll up)
   const syncScrollProgress = useCallback(() => {
@@ -498,7 +501,7 @@ export default function BlogArticle({ isAdmin = false }: { isAdmin?: boolean }) 
                 </div>
                 <div className={styles.imageContainer}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={item.image} alt={item.title} className={styles.image} />
+                  <img src={item.image} alt={item.title} loading="lazy" decoding="async" className={styles.image} />
                   <div className={styles.imageOverlay} />
                   <span className={`${styles.typeBadge} ${item.type === 'blog' ? styles.typeBadgeBlog : styles.typeBadgeArticle}`}>
                     {item.type}

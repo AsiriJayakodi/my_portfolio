@@ -147,7 +147,7 @@ export default function HeroAboutStage({
 
       const aboutOut = applyNextZone();
 
-      if (targetS < 0.55) setPhase("hero");
+      if (targetS < 0.7) setPhase("hero");
       else if (aboutOut < 0.2) setPhase("about");
       else setPhase("after");
 
@@ -179,7 +179,7 @@ export default function HeroAboutStage({
         </div>
       </div>
 
-      <div ref={nextWrapRef} className={styles.nextWrap}>
+      <div ref={nextWrapRef} data-skills-wrap="true" className={styles.nextWrap}>
         <div ref={nextInnerRef} className={styles.nextInner}>
           {next}
         </div>
