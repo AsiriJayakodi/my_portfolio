@@ -157,29 +157,89 @@ function InlineCertAccordion({
   title: string;
   onOpenPreview: () => void;
 }) {
+  const revealRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
-  const [contentHeight, setContentHeight] = useState(0);
+  const prevExpandedRef = useRef<boolean>(isExpanded);
 
   useLayoutEffect(() => {
-    const el = innerRef.current;
-    if (!el) return;
-    const measure = () => {
-      const h = el.scrollHeight;
-      if (h > 0) setContentHeight((prev) => (prev === h ? prev : h));
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
+    const reveal = revealRef.current;
+    const inner = innerRef.current;
+    if (!reveal || !inner) return;
+
+    const wasExpanded = prevExpandedRef.current;
+    prevExpandedRef.current = isExpanded;
+
+    // Initial mount (e.g. already-open card entering during slide):
+    // render completely static with zero re-animation.
+    if (wasExpanded === isExpanded) {
+      reveal.style.transition = "none";
+      inner.style.transition = "none";
+      if (isExpanded) {
+        const h = inner.scrollHeight;
+        reveal.style.height = h > 0 ? `${h}px` : "auto";
+        reveal.style.opacity = "1";
+        reveal.style.marginTop = "12px";
+        inner.style.transform = "translateY(0) scale(1)";
+      } else {
+        reveal.style.height = "0px";
+        reveal.style.opacity = "0";
+        reveal.style.marginTop = "0px";
+        inner.style.transform = "translateY(-8px) scale(0.985)";
+      }
+      return;
+    }
+
+    // Explicit user click on + or X: run smooth single-motion transition.
+    const fullH = inner.scrollHeight;
+    if (isExpanded) {
+      reveal.style.transition = "none";
+      inner.style.transition = "none";
+      reveal.style.height = "0px";
+      reveal.style.opacity = "0";
+      reveal.style.marginTop = "0px";
+      inner.style.transform = "translateY(-8px) scale(0.985)";
+      void reveal.offsetHeight;
+
+      reveal.style.transition = "";
+      inner.style.transition = "";
+      reveal.style.height = `${fullH}px`;
+      reveal.style.opacity = "1";
+      reveal.style.marginTop = "12px";
+      inner.style.transform = "translateY(0) scale(1)";
+    } else {
+      reveal.style.transition = "none";
+      reveal.style.height = `${reveal.offsetHeight || fullH}px`;
+      void reveal.offsetHeight;
+
+      reveal.style.transition = "";
+      inner.style.transition = "";
+      reveal.style.height = "0px";
+      reveal.style.opacity = "0";
+      reveal.style.marginTop = "0px";
+      inner.style.transform = "translateY(-8px) scale(0.985)";
+    }
+  }, [isExpanded]);
+
+  useEffect(() => {
+    const inner = innerRef.current;
+    const reveal = revealRef.current;
+    if (!inner || !reveal || !isExpanded) return;
+    const ro = new ResizeObserver(() => {
+      if (prevExpandedRef.current && inner.scrollHeight > 0) {
+        reveal.style.height = `${inner.scrollHeight}px`;
+      }
+    });
+    ro.observe(inner);
     return () => ro.disconnect();
-  }, [imageUrl]);
+  }, [isExpanded]);
 
   return (
     <div
+      ref={revealRef}
       data-inline-cert-reveal="true"
       className={`${styles.inlineCertReveal} ${
         isExpanded ? styles.inlineCertRevealOpen : ""
       }`}
-      style={{ height: isExpanded ? `${contentHeight}px` : "0px" }}
       aria-hidden={!isExpanded}
     >
       <div
@@ -201,7 +261,7 @@ function InlineCertAccordion({
             alt={title}
             className={styles.certThumb}
             loading="eager"
-            decoding="async"
+            decoding="sync"
           />
         </button>
       </div>

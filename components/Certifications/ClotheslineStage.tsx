@@ -804,9 +804,9 @@ export default function ClotheslineStage({
       >
         {transition ? (
           <>
-            {/* Single exiting card */}
+            {/* Single exiting card (reuses live card key so open image never remounts/reloads) */}
             <div
-              key={`exit-${transition.nonce}-${transition.exiting.entry.key}`}
+              key={`card-${transition.exiting.entry.key}`}
               data-slide-role="outgoing"
               data-step-part="exiting"
               className={styles.slidingCardWrap}
