@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useLenis } from "lenis/react";
 import styles from "./FloatingBrandLogo.module.css";
 import { fetchProfileData } from "@/lib/profileClient";
+import { optimizeCloudinaryUrl } from "@/lib/imageOptimize";
 
 export default function FloatingBrandLogo({
   initialLogoUrl = "",
@@ -54,7 +55,7 @@ export default function FloatingBrandLogo({
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={logoUrl}
+        src={optimizeCloudinaryUrl(logoUrl, 160, "auto:best")}
         alt="AJ Logo"
         className={styles.brandImg}
         draggable={false}

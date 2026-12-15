@@ -2,6 +2,7 @@
 import styles from './BlogArticle.module.css';
 import { useRef, useEffect, useState, useCallback } from 'react';
 import { ArrowUpRight, FolderOpen, MoveHorizontal } from 'lucide-react';
+import { optimizeCloudinaryUrl } from '@/lib/imageOptimize';
 
 interface BlogArticleData {
   _id?: string;
@@ -98,7 +99,7 @@ function FolderArticleCard({
           {hasImage ? (
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
-              src={item.image}
+              src={optimizeCloudinaryUrl(item.image, 900, 'auto:good')}
               alt={item.title}
               draggable={false}
               loading="lazy"

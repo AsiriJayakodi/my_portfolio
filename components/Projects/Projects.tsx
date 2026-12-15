@@ -2,6 +2,7 @@
 import styles from './Projects.module.css';
 import { useRef, useEffect, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
+import { optimizeCloudinaryUrl } from '@/lib/imageOptimize';
 
 // Define the type for our Project data coming from the database
 export type ProjectType = {
@@ -188,7 +189,7 @@ function ProjectCard({
           {hasImage ? (
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
-              src={p.image}
+              src={optimizeCloudinaryUrl(p.image, 900, 'auto:good')}
               alt={p.title}
               draggable={false}
               loading="lazy"

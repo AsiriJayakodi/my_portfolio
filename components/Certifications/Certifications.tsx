@@ -313,7 +313,7 @@ export default function Certifications({
           obs.disconnect();
         }
       },
-      { rootMargin: "350px 0px" }
+      { rootMargin: "900px 0px" }
     );
     obs.observe(el);
     return () => obs.disconnect();
