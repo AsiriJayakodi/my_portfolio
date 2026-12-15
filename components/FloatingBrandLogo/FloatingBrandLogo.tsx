@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useLenis } from "lenis/react";
 import styles from "./FloatingBrandLogo.module.css";
 import { fetchProfileData } from "@/lib/profileClient";
 
@@ -9,6 +10,7 @@ export default function FloatingBrandLogo({
 }: {
   initialLogoUrl?: string;
 }) {
+  const lenis = useLenis();
   const [logoUrl, setLogoUrl] = useState<string>(initialLogoUrl);
 
   useEffect(() => {
@@ -31,7 +33,15 @@ export default function FloatingBrandLogo({
 
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (lenis) {
+      lenis.scrollTo(0, {
+        duration: 0.9,
+        easing: (t: number) => 1 - Math.pow(1 - t, 3),
+        force: true,
+      });
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   };
 
   return (
