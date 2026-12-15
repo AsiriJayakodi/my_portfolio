@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import styles from './admin.module.css';
 import Hero from "@/components/Hero/Hero";
 import About from "@/components/About/About";
@@ -29,6 +29,29 @@ export default function AdminPage() {
   const [messages, setMessages] = useState<MessageItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const [navVisible, setNavVisible] = useState(false);
+  const navHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showAdminNav = () => {
+    if (navHideTimerRef.current) {
+      clearTimeout(navHideTimerRef.current);
+      navHideTimerRef.current = null;
+    }
+    setNavVisible(true);
+  };
+
+  const scheduleHideAdminNav = () => {
+    if (navHideTimerRef.current) clearTimeout(navHideTimerRef.current);
+    navHideTimerRef.current = setTimeout(() => {
+      setNavVisible(false);
+    }, 280);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (navHideTimerRef.current) clearTimeout(navHideTimerRef.current);
+    };
+  }, []);
 
   // Profile Photo state
   const [profileAvatarUrl, setProfileAvatarUrl] = useState<string>('/api/assets/profile.webp');
@@ -512,8 +535,70 @@ export default function AdminPage() {
   // Render Admin Dashboard
   return (
     <div className={styles.adminWrapper} style={{ background: 'var(--bg-primary)', minHeight: '100vh', color: 'var(--text-primary)', padding: '0' }}>
-      {/* Sticky Console Bar */}
-      <header style={{ position: 'sticky', top: 0, zIndex: 9999, background: 'var(--navbar-bg)', backdropFilter: 'blur(12px)', borderBottom: '1px solid var(--border-color)', padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
+      {/* Top-edge hover trigger strip (Windows Taskbar-style auto-hide) */}
+      <div
+        data-admin-nav-trigger="true"
+        onMouseEnter={showAdminNav}
+        onClick={showAdminNav}
+        aria-label="Hover or click to reveal Admin Console navigation"
+        style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          height: '16px',
+          zIndex: 9998,
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'flex-start',
+          pointerEvents: navVisible ? 'none' : 'auto',
+          cursor: 'pointer',
+        }}
+      >
+        <div
+          style={{
+            marginTop: '4px',
+            width: '72px',
+            height: '4px',
+            borderRadius: '999px',
+            background: 'var(--border-strong)',
+            opacity: navVisible ? 0 : 0.75,
+            transition: 'opacity 0.2s ease',
+          }}
+        />
+      </div>
+
+      {/* Auto-Hiding Console Bar */}
+      <header
+        data-admin-nav="true"
+        data-visible={navVisible ? 'true' : 'false'}
+        onMouseEnter={showAdminNav}
+        onMouseLeave={scheduleHideAdminNav}
+        onFocus={showAdminNav}
+        onBlur={scheduleHideAdminNav}
+        style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          zIndex: 9999,
+          background: 'var(--navbar-bg)',
+          backdropFilter: 'blur(14px)',
+          WebkitBackdropFilter: 'blur(14px)',
+          borderBottom: '1px solid var(--border-color)',
+          boxShadow: navVisible ? '0 12px 32px rgba(0, 0, 0, 0.35)' : 'none',
+          padding: '14px 24px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '20px',
+          flexWrap: 'wrap',
+          transform: navVisible ? 'translateY(0)' : 'translateY(-100%)',
+          opacity: navVisible ? 1 : 0,
+          pointerEvents: navVisible ? 'auto' : 'none',
+          transition: 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease',
+        }}
+      >
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
           <h1 style={{ margin: 0, fontSize: '18px', color: 'var(--text-primary)', fontFamily: 'var(--font-heading)', fontWeight: '700', letterSpacing: '-0.01em' }}>
             Visual Admin Console

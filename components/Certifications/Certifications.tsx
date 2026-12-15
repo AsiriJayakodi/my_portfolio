@@ -246,10 +246,11 @@ export default function Certifications({
   const [formDescription, setFormDescription] = useState("");
   const [formDisplayOrder, setFormDisplayOrder] = useState("0");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const backdropMouseDownRef = useRef(false);
 
   const loadCertifications = async () => {
     try {
-      const res = await fetch("/api/certifications");
+      const res = await fetch("/api/certifications", { cache: "no-store" });
       if (res.ok) {
         const data = (await res.json()) as CertificationItem[];
         if (Array.isArray(data)) {
@@ -697,6 +698,7 @@ export default function Certifications({
         createPortal(
           <div
             className={styles.previewOverlay}
+            data-lenis-prevent
             role="dialog"
             aria-modal="true"
             aria-label={previewCert.title}
@@ -704,6 +706,7 @@ export default function Certifications({
           >
             <div
               className={styles.previewDialog}
+              data-lenis-prevent
               onClick={(e) => e.stopPropagation()}
             >
               <div className={styles.previewHeader}>
@@ -747,179 +750,193 @@ export default function Certifications({
           document.body
         )}
 
-      {/* Admin Create / Edit Modal */}
-      {isAdmin && showModal && (
-        <div
-          className={styles.previewOverlay}
-          role="dialog"
-          aria-modal="true"
-          aria-label={editingCert ? "Edit Certification" : "Add Certification"}
-          onClick={() => setShowModal(false)}
-        >
+      {/* Admin Create / Edit Modal (portaled above navbar, drag-safe backdrop close) */}
+      {typeof document !== "undefined" &&
+        isAdmin &&
+        showModal &&
+        createPortal(
           <div
-            className={styles.modalDialog}
-            onClick={(e) => e.stopPropagation()}
+            className={styles.previewOverlay}
+            data-lenis-prevent
+            role="dialog"
+            aria-modal="true"
+            aria-label={editingCert ? "Edit Certification" : "Add Certification"}
+            onMouseDown={(e) => {
+              backdropMouseDownRef.current = e.target === e.currentTarget;
+            }}
+            onClick={(e) => {
+              if (backdropMouseDownRef.current && e.target === e.currentTarget) {
+                setShowModal(false);
+              }
+              backdropMouseDownRef.current = false;
+            }}
           >
-            <div className={styles.previewHeader}>
-              <h3 className={styles.previewTitle}>
-                {editingCert ? "Edit Certification" : "Add Certification"}
-              </h3>
-              <button
-                type="button"
-                className={styles.closeBtn}
-                onClick={() => setShowModal(false)}
-                aria-label="Close modal"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit} className={styles.formGrid}>
-              <div className={styles.fieldGroup}>
-                <label className={styles.fieldLabel}>Topic / Title *</label>
-                <input
-                  type="text"
-                  className={styles.input}
-                  value={formTitle}
-                  onChange={(e) => setFormTitle(e.target.value)}
-                  placeholder="e.g., Certificate Course in Web Development"
-                  required
-                />
+            <div
+              className={styles.modalDialog}
+              data-lenis-prevent
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className={styles.previewHeader}>
+                <h3 className={styles.previewTitle}>
+                  {editingCert ? "Edit Certification" : "Add Certification"}
+                </h3>
+                <button
+                  type="button"
+                  className={styles.closeBtn}
+                  onClick={() => setShowModal(false)}
+                  aria-label="Close modal"
+                >
+                  <X size={16} />
+                </button>
               </div>
 
-              <div className={styles.fieldGroup}>
-                <label className={styles.fieldLabel}>Institute *</label>
-                <input
-                  type="text"
-                  className={styles.input}
-                  value={formIssuer}
-                  onChange={(e) => setFormIssuer(e.target.value)}
-                  placeholder="e.g., CODL, University of Moratuwa"
-                  required
-                />
-              </div>
-
-              <div className={styles.formRow}>
+              <form onSubmit={handleSubmit} className={styles.formGrid}>
                 <div className={styles.fieldGroup}>
-                  <label className={styles.fieldLabel}>Month</label>
-                  <select
-                    className={styles.input}
-                    value={formIssueMonth}
-                    onChange={(e) => setFormIssueMonth(e.target.value)}
-                  >
-                    <option value="">Select month (Optional)</option>
-                    {MONTH_OPTIONS.map((m) => (
-                      <option key={m} value={m}>
-                        {m}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className={styles.fieldGroup}>
-                  <label className={styles.fieldLabel}>Year</label>
+                  <label className={styles.fieldLabel}>Topic / Title *</label>
                   <input
                     type="text"
                     className={styles.input}
-                    value={formIssueYear}
-                    onChange={(e) => setFormIssueYear(e.target.value)}
-                    placeholder="e.g., 2024"
+                    value={formTitle}
+                    onChange={(e) => setFormTitle(e.target.value)}
+                    placeholder="e.g., Certificate Course in Web Development"
+                    required
                   />
                 </div>
-              </div>
 
-              <div className={styles.fieldGroup}>
-                <label className={styles.fieldLabel}>Display Order</label>
-                <input
-                  type="number"
-                  className={styles.input}
-                  value={formDisplayOrder}
-                  onChange={(e) => setFormDisplayOrder(e.target.value)}
-                />
-              </div>
-
-              <div className={styles.fieldGroup}>
-                <label className={styles.fieldLabel}>Simple Description</label>
-                <textarea
-                  className={styles.textarea}
-                  value={formDescription}
-                  onChange={(e) => setFormDescription(e.target.value)}
-                  placeholder="Brief summary of what this certification covers..."
-                />
-              </div>
-
-              <div className={styles.fieldGroup}>
-                <label className={styles.fieldLabel}>
-                  Certificate Image (Optional — enables + preview on card)
-                </label>
-                <input
-                  type="text"
-                  className={styles.input}
-                  value={formImageUrl}
-                  onChange={(e) => setFormImageUrl(e.target.value)}
-                  placeholder="Paste Cloudinary/image URL or upload below"
-                />
-                <div className={styles.uploadRow}>
+                <div className={styles.fieldGroup}>
+                  <label className={styles.fieldLabel}>Institute *</label>
                   <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    style={{ display: "none" }}
-                    onChange={handleImageFileChange}
+                    type="text"
+                    className={styles.input}
+                    value={formIssuer}
+                    onChange={(e) => setFormIssuer(e.target.value)}
+                    placeholder="e.g., CODL, University of Moratuwa"
+                    required
                   />
-                  <button
-                    type="button"
-                    className={styles.uploadBtn}
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    <Upload size={13} />
-                    <span>Upload Image (Saved in DB)</span>
-                  </button>
-                  {formImageUrl && (
+                </div>
+
+                <div className={styles.formRow}>
+                  <div className={styles.fieldGroup}>
+                    <label className={styles.fieldLabel}>Month</label>
+                    <select
+                      className={styles.input}
+                      value={formIssueMonth}
+                      onChange={(e) => setFormIssueMonth(e.target.value)}
+                    >
+                      <option value="">Select month (Optional)</option>
+                      {MONTH_OPTIONS.map((m) => (
+                        <option key={m} value={m}>
+                          {m}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className={styles.fieldGroup}>
+                    <label className={styles.fieldLabel}>Year</label>
+                    <input
+                      type="text"
+                      className={styles.input}
+                      value={formIssueYear}
+                      onChange={(e) => setFormIssueYear(e.target.value)}
+                      placeholder="e.g., 2024"
+                    />
+                  </div>
+                </div>
+
+                <div className={styles.fieldGroup}>
+                  <label className={styles.fieldLabel}>Display Order</label>
+                  <input
+                    type="number"
+                    className={styles.input}
+                    value={formDisplayOrder}
+                    onChange={(e) => setFormDisplayOrder(e.target.value)}
+                  />
+                </div>
+
+                <div className={styles.fieldGroup}>
+                  <label className={styles.fieldLabel}>Simple Description</label>
+                  <textarea
+                    className={styles.textarea}
+                    value={formDescription}
+                    onChange={(e) => setFormDescription(e.target.value)}
+                    placeholder="Brief summary of what this certification covers..."
+                  />
+                </div>
+
+                <div className={styles.fieldGroup}>
+                  <label className={styles.fieldLabel}>
+                    Certificate Image (Optional — enables + preview on card)
+                  </label>
+                  <input
+                    type="text"
+                    className={styles.input}
+                    value={formImageUrl}
+                    onChange={(e) => setFormImageUrl(e.target.value)}
+                    placeholder="Paste Cloudinary/image URL or upload below"
+                  />
+                  <div className={styles.uploadRow}>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      style={{ display: "none" }}
+                      onChange={handleImageFileChange}
+                    />
                     <button
                       type="button"
-                      className={styles.cancelBtn}
-                      onClick={() => setFormImageUrl("")}
+                      className={styles.uploadBtn}
+                      onClick={() => fileInputRef.current?.click()}
                     >
-                      Clear Image
+                      <Upload size={13} />
+                      <span>Upload Image (Saved in DB)</span>
                     </button>
+                    {formImageUrl && (
+                      <button
+                        type="button"
+                        className={styles.cancelBtn}
+                        onClick={() => setFormImageUrl("")}
+                      >
+                        Clear Image
+                      </button>
+                    )}
+                  </div>
+                  {formImageUrl && (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={formImageUrl}
+                      alt="Certificate preview"
+                      className={styles.modalThumbPreview}
+                    />
                   )}
                 </div>
-                {formImageUrl && (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img
-                    src={formImageUrl}
-                    alt="Certificate preview"
-                    className={styles.modalThumbPreview}
-                  />
-                )}
-              </div>
 
-              {formError && <p className={styles.formError}>{formError}</p>}
+                {formError && <p className={styles.formError}>{formError}</p>}
 
-              <div className={styles.modalFooter}>
-                <button
-                  type="button"
-                  className={styles.cancelBtn}
-                  onClick={() => setShowModal(false)}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className={styles.saveBtn}
-                  disabled={saving}
-                >
-                  {saving
-                    ? "Saving..."
-                    : editingCert
-                      ? "Save Changes"
-                      : "Create Certification"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+                <div className={styles.modalFooter}>
+                  <button
+                    type="button"
+                    className={styles.cancelBtn}
+                    onClick={() => setShowModal(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className={styles.saveBtn}
+                    disabled={saving}
+                  >
+                    {saving
+                      ? "Saving..."
+                      : editingCert
+                        ? "Save Changes"
+                        : "Create Certification"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body
+        )}
     </section>
   );
 }
