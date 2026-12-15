@@ -611,22 +611,44 @@
   font-family: var(--font-mono);
 }
 
-.link {
+.cardActions {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.iconActionLink,
+.liveActionLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-family: var(--font-sans);
   font-weight: 600;
   font-size: 13px;
-  color: var(--text-primary);
+  color: var(--text-secondary);
   text-decoration: none;
   white-space: nowrap;
-  transition: gap 0.2s ease, opacity 0.2s ease;
+  padding: 2px;
+  background: transparent;
+  border: none;
+  transition: color 0.2s ease, transform 0.2s ease;
 }
 
-.link:hover {
-  gap: 7px;
-  opacity: 0.85;
+.iconActionLink:hover,
+.liveActionLink:hover {
+  color: var(--text-primary);
+  transform: translateY(-1px);
+}
+
+.actionIcon {
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+
+.iconActionLink:hover .actionIcon,
+.liveActionLink:hover .actionIcon {
+  transform: scale(1.08);
 }
 
 @media (max-width: 1100px) {
