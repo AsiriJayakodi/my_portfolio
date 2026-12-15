@@ -2,7 +2,7 @@
 import styles from "./Hero.module.css";
 import { useState, useEffect, useRef, useCallback, useSyncExternalStore } from 'react';
 import { useLenis } from "lenis/react";
-import { ArrowUpRight, Download, Moon, Sun } from "lucide-react";
+import { Download, Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { fetchProfileData, clearProfileCache } from '@/lib/profileClient';
@@ -418,7 +418,6 @@ export default function Hero({
                 onClick={(e) => scrollToSection(e, 'projects')}
               >
                 View Projects
-                <ArrowUpRight size={16} />
               </Button>
               <Button
                 type="button"

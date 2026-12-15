@@ -80,17 +80,44 @@
 .githubLink {
   font-family: var(--font-sans);
   font-weight: 600;
-  font-size: 14px;
-  color: var(--text-secondary);
+  font-size: 13.5px;
+  color: var(--text-primary);
   text-decoration: none;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  transition: color 0.2s ease;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--glass-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  letter-spacing: 0.01em;
+  transition:
+    color 0.22s ease,
+    border-color 0.22s ease,
+    background-color 0.22s ease,
+    transform 0.22s ease,
+    box-shadow 0.22s ease;
+}
+
+.githubIcon {
+  flex-shrink: 0;
+  opacity: 0.9;
+  transition: transform 0.22s ease, opacity 0.22s ease;
 }
 
 .githubLink:hover {
   color: var(--text-primary);
+  border-color: var(--border-hover);
+  background: var(--bg-card-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.32);
+}
+
+.githubLink:hover .githubIcon {
+  opacity: 1;
+  transform: scale(1.06);
 }
 
 .filterContainer {
