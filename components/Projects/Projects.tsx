@@ -1,7 +1,6 @@
 "use client";
 import styles from './Projects.module.css';
 import { useRef, useEffect, useState } from 'react';
-import { Globe } from 'lucide-react';
 import { optimizeCloudinaryUrl } from '@/lib/imageOptimize';
 
 function GitHubIcon({ size = 20, className }: { size?: number; className?: string }) {
@@ -290,7 +289,7 @@ function ProjectCard({
                       e.stopPropagation();
                     }}
                   >
-                    <Globe size={16} strokeWidth={1.85} className={styles.actionIcon} />
+                    <span className={styles.liveDot} aria-hidden="true" />
                     <span>Live</span>
                   </a>
                 )}
