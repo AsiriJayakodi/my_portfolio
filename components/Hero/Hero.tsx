@@ -1,8 +1,7 @@
 "use client";
 import styles from "./Hero.module.css";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState, useEffect, useRef, useCallback, useSyncExternalStore } from 'react';
+import { useLenis } from "lenis/react";
 import { ArrowUpRight, Download, Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -84,7 +83,7 @@ export default function Hero({
   isAdmin?: boolean;
   initialHeroImageSrc?: string;
 }) {
-  const router = useRouter();
+  const lenis = useLenis();
   const isClient = useSyncExternalStore(subscribe, getClientSnapshot, getServerSnapshot);
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [downloading, setDownloading] = useState(false);
@@ -256,6 +255,49 @@ export default function Hero({
     }
   }, []);
 
+  const scrollToSection = useCallback(
+    (e: React.MouseEvent, sectionId: string) => {
+      e.preventDefault();
+
+      let targetEl: HTMLElement | null = null;
+      if (sectionId === "skills") {
+        targetEl =
+          document.querySelector<HTMLElement>('[data-skills-wrap="true"]') ||
+          document.getElementById("skills");
+      } else {
+        targetEl = document.getElementById(sectionId);
+      }
+      if (!targetEl) return;
+
+      const targetY = Math.max(
+        0,
+        Math.round(targetEl.getBoundingClientRect().top + window.scrollY)
+      );
+
+      if (typeof window !== "undefined") {
+        window.history.replaceState(null, "", `#${sectionId}`);
+      }
+
+      const prefersReduced =
+        typeof window !== "undefined" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      if (lenis && !prefersReduced) {
+        lenis.scrollTo(targetY, {
+          duration: 1.0,
+          easing: (t: number) => 1 - Math.pow(1 - t, 3),
+          force: true,
+        });
+      } else {
+        window.scrollTo({
+          top: targetY,
+          behavior: prefersReduced ? "auto" : "smooth",
+        });
+      }
+    },
+    [lenis]
+  );
+
   const nameToUse = profile?.name || "Asiri Indrajith Jayakodi";
 
   return (
@@ -321,7 +363,11 @@ export default function Hero({
                     className={`${styles.navCardScrollWrap} ${styles[card.slot]} ${isLeft ? styles.scrollDriftLeft : styles.scrollDriftRight
                       }`}
                   >
-                    <Link href={`#${card.id}`} className={styles.navCardLink}>
+                    <a
+                      href={`#${card.id}`}
+                      className={styles.navCardLink}
+                      onClick={(e) => scrollToSection(e, card.id)}
+                    >
                       <Card
                         className={styles.navGlassCard}
                         style={{ animationDelay: `${idx * 0.4}s` }}
@@ -332,7 +378,7 @@ export default function Hero({
                           <CardDescription>{card.subtitle}</CardDescription>
                         </CardHeader>
                       </Card>
-                    </Link>
+                    </a>
                   </div>
                 );
               })}
@@ -369,7 +415,7 @@ export default function Hero({
                 type="button"
                 variant="glass"
                 size="default"
-                onClick={() => router.push('#projects')}
+                onClick={(e) => scrollToSection(e, 'projects')}
               >
                 View Projects
                 <ArrowUpRight size={16} />
