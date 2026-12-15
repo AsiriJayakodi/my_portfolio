@@ -6,8 +6,13 @@ import { Download, Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { fetchProfileData, clearProfileCache } from '@/lib/profileClient';
-import Hero3DBackground from '@/components/ThreeScene/Hero3DBackground';
+import dynamic from 'next/dynamic';
 import ErrorBoundary from '@/components/ErrorBoundary';
+
+const Hero3DBackground = dynamic(
+  () => import('@/components/ThreeScene/Hero3DBackground'),
+  { ssr: false, loading: () => null }
+);
 
 const subscribe = () => () => { };
 const getClientSnapshot = () => true;

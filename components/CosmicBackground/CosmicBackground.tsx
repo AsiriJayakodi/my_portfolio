@@ -1,10 +1,15 @@
 "use client";
 
 import React, { useEffect, useState, useSyncExternalStore } from "react";
+import dynamic from "next/dynamic";
 import styles from "./CosmicBackground.module.css";
 import { DEFAULT_COSMIC_SETTINGS, CosmicConfig } from "@/lib/cosmicConstants";
-import CosmicScene3D from "./CosmicScene3D";
 import ErrorBoundary from "@/components/ErrorBoundary";
+
+const CosmicScene3D = dynamic(() => import("./CosmicScene3D"), {
+  ssr: false,
+  loading: () => null,
+});
 
 const subscribe = () => () => {};
 const getClientSnapshot = () => true;

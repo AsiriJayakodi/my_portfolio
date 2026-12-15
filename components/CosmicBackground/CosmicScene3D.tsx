@@ -342,6 +342,7 @@ export default function CosmicScene3D({ settings }: { settings: CosmicConfig }) 
   const pointerRef = useRef({ x: 0, y: 0 });
   const [isLight, setIsLight] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [isTabVisible, setIsTabVisible] = useState(true);
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -360,6 +361,12 @@ export default function CosmicScene3D({ settings }: { settings: CosmicConfig }) 
       attributeFilter: ["data-theme"],
     });
 
+    const syncTabVisibility = () => {
+      setIsTabVisible(document.visibilityState !== "hidden");
+    };
+    syncTabVisibility();
+    document.addEventListener("visibilitychange", syncTabVisibility);
+
     const onPointerMove = (e: PointerEvent) => {
       pointerRef.current.x = (e.clientX / window.innerWidth) * 2 - 1;
       pointerRef.current.y = (e.clientY / window.innerHeight) * 2 - 1;
@@ -369,6 +376,7 @@ export default function CosmicScene3D({ settings }: { settings: CosmicConfig }) 
     return () => {
       media.removeEventListener("change", updateMotion);
       observer.disconnect();
+      document.removeEventListener("visibilitychange", syncTabVisibility);
       window.removeEventListener("pointermove", onPointerMove);
     };
   }, []);
@@ -385,6 +393,7 @@ export default function CosmicScene3D({ settings }: { settings: CosmicConfig }) 
 
   return (
     <Canvas
+      frameloop={isTabVisible ? "always" : "never"}
       dpr={[1, 1.5]}
       camera={{ position: [0, 0, 8], fov: 55 }}
       gl={{ alpha: true, antialias: false, powerPreference: "high-performance" }}
