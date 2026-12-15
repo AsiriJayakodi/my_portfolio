@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/db';
 import Experience from '@/models/Experience';
 import { checkAdminSession } from '@/lib/auth';
+import { invalidateCache } from '@/lib/serverCache';
 
 export async function PUT(
   request: Request,
@@ -26,6 +27,7 @@ export async function PUT(
       return NextResponse.json({ error: 'Experience not found' }, { status: 404 });
     }
 
+    invalidateCache('api:experience');
     return NextResponse.json(updatedExperience);
   } catch (error) {
     console.error('Failed to update experience:', error);
@@ -51,6 +53,7 @@ export async function DELETE(
       return NextResponse.json({ error: 'Experience not found' }, { status: 404 });
     }
 
+    invalidateCache('api:experience');
     return NextResponse.json({ success: true, message: 'Experience deleted successfully' });
   } catch (error) {
     console.error('Failed to delete experience:', error);

@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import connectToDatabase from '@/lib/db';
 import Category from '@/models/Category';
 import { checkAdminSession } from '@/lib/auth';
+import { invalidateCache } from '@/lib/serverCache';
 
 export async function PUT(
   request: Request,
@@ -37,6 +38,8 @@ export async function PUT(
       await Skill.updateMany({ cat: oldCat.name }, { cat: updatedCategory.name });
     }
 
+    invalidateCache('api:categories');
+    invalidateCache('api:skills');
     return NextResponse.json(updatedCategory);
   } catch (error) {
     console.error('Failed to update category:', error);
@@ -62,6 +65,7 @@ export async function DELETE(
       return NextResponse.json({ error: 'Category not found' }, { status: 404 });
     }
 
+    invalidateCache('api:categories');
     return NextResponse.json({ success: true, message: 'Category deleted successfully' });
   } catch (error) {
     console.error('Failed to delete category:', error);

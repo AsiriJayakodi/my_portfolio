@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/db';
 import Skill from '@/models/Skill';
 import { checkAdminSession } from '@/lib/auth';
+import { invalidateCache } from '@/lib/serverCache';
 
 export async function PUT(
   request: Request,
@@ -26,6 +27,7 @@ export async function PUT(
       return NextResponse.json({ error: 'Skill not found' }, { status: 404 });
     }
 
+    invalidateCache('api:skills');
     return NextResponse.json(updatedSkill);
   } catch (error) {
     console.error('Failed to update skill:', error);
@@ -51,6 +53,7 @@ export async function DELETE(
       return NextResponse.json({ error: 'Skill not found' }, { status: 404 });
     }
 
+    invalidateCache('api:skills');
     return NextResponse.json({ success: true, message: 'Skill deleted successfully' });
   } catch (error) {
     console.error('Failed to delete skill:', error);

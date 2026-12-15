@@ -2,6 +2,13 @@ import { NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/db';
 import Category from '@/models/Category';
 import { checkAdminSession } from '@/lib/auth';
+import { getCached, setCached, invalidateCache } from '@/lib/serverCache';
+
+const CATEGORIES_CACHE_KEY = 'api:categories';
+const CATEGORIES_CACHE_TTL_MS = 60 * 1000;
+const PUBLIC_CACHE_HEADERS = {
+  'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+};
 
 const DEFAULT_CATEGORIES = [
   { name: 'Frontend Development', shortDescription: 'Interfaces, frameworks & client-side UI technologies.', accentColor: '#00f5d4', displayOrder: 1, isActive: true },
@@ -14,6 +21,11 @@ const DEFAULT_CATEGORIES = [
 
 export async function GET() {
   try {
+    const cached = getCached<unknown[]>(CATEGORIES_CACHE_KEY);
+    if (cached) {
+      return NextResponse.json(cached, { headers: PUBLIC_CACHE_HEADERS });
+    }
+
     try {
       await connectToDatabase();
     } catch (dbError) {
@@ -21,14 +33,15 @@ export async function GET() {
       return NextResponse.json(DEFAULT_CATEGORIES);
     }
 
-    let categories = await Category.find({}).sort({ displayOrder: 1 });
+    let categories = await Category.find({}).sort({ displayOrder: 1 }).lean();
     if (categories.length === 0) {
       console.log("Categories collection is empty. Seeding defaults...");
       await Category.insertMany(DEFAULT_CATEGORIES);
-      categories = await Category.find({}).sort({ displayOrder: 1 });
+      categories = await Category.find({}).sort({ displayOrder: 1 }).lean();
     }
 
-    return NextResponse.json(categories);
+    setCached(CATEGORIES_CACHE_KEY, categories, CATEGORIES_CACHE_TTL_MS);
+    return NextResponse.json(categories, { headers: PUBLIC_CACHE_HEADERS });
   } catch (error) {
     console.error("Failed to fetch categories:", error);
     return NextResponse.json({ error: "Failed to fetch categories" }, { status: 500 });
@@ -45,6 +58,7 @@ export async function POST(request: Request) {
     await connectToDatabase();
     const body = await request.json();
     const newCategory = await Category.create(body);
+    invalidateCache(CATEGORIES_CACHE_KEY);
 
     return NextResponse.json(newCategory, { status: 201 });
   } catch (error) {

@@ -2,8 +2,15 @@ import { NextResponse } from 'next/server';
 import connectToDatabase from '../../../lib/db';
 import Project from '../../../models/Project';
 import { checkAdminSession } from '@/lib/auth';
+import { getCached, setCached, invalidateCache } from '@/lib/serverCache';
 
 export const dynamic = 'force-dynamic';
+
+const PROJECTS_CACHE_KEY = 'api:projects';
+const PROJECTS_CACHE_TTL_MS = 60 * 1000;
+const PUBLIC_CACHE_HEADERS = {
+  'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+};
 
 const DEFAULT_PROJECTS = [
   {
@@ -46,6 +53,11 @@ const DEFAULT_PROJECTS = [
 
 export async function GET() {
   try {
+    const cached = getCached<unknown[]>(PROJECTS_CACHE_KEY);
+    if (cached) {
+      return NextResponse.json(cached, { headers: PUBLIC_CACHE_HEADERS });
+    }
+
     // Attempt to connect to DB
     try {
       await connectToDatabase();
@@ -61,16 +73,17 @@ export async function GET() {
     }
 
     // Fetch projects from the database
-    let projects = await Project.find({}).sort({ createdAt: -1 });
+    let projects = await Project.find({}).sort({ createdAt: -1 }).lean();
     
     // Auto-seed if database is empty
     if (projects.length === 0) {
       console.log("Projects collection is empty. Seeding default projects...");
       await Project.insertMany(DEFAULT_PROJECTS);
-      projects = await Project.find({}).sort({ createdAt: -1 });
+      projects = await Project.find({}).sort({ createdAt: -1 }).lean();
     }
-    
-    return NextResponse.json(projects);
+
+    setCached(PROJECTS_CACHE_KEY, projects, PROJECTS_CACHE_TTL_MS);
+    return NextResponse.json(projects, { headers: PUBLIC_CACHE_HEADERS });
   } catch (error) {
     console.error("Failed to fetch projects:", error);
     return NextResponse.json({ error: "Failed to fetch projects" }, { status: 500 });
@@ -90,6 +103,7 @@ export async function POST(request: Request) {
     
     // Create a new project using the data sent in the request
     const project = await Project.create(body);
+    invalidateCache(PROJECTS_CACHE_KEY);
     
     return NextResponse.json(project, { status: 201 });
   } catch (error) {

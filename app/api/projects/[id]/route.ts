@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/db';
 import Project from '@/models/Project';
 import { checkAdminSession } from '@/lib/auth';
+import { invalidateCache } from '@/lib/serverCache';
 
 export async function PUT(
   request: Request,
@@ -26,6 +27,7 @@ export async function PUT(
       return NextResponse.json({ error: 'Project not found' }, { status: 404 });
     }
 
+    invalidateCache('api:projects');
     return NextResponse.json(updatedProject);
   } catch (error) {
     console.error('Failed to update project:', error);
@@ -51,6 +53,7 @@ export async function DELETE(
       return NextResponse.json({ error: 'Project not found' }, { status: 404 });
     }
 
+    invalidateCache('api:projects');
     return NextResponse.json({ success: true, message: 'Project deleted successfully' });
   } catch (error) {
     console.error('Failed to delete project:', error);
