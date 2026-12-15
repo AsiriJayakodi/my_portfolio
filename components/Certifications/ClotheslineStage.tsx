@@ -798,7 +798,7 @@ export default function ClotheslineStage({
       <div
         ref={trackRef}
         className={`${styles.slideTrack} ${
-          layoutVersion > 0 ? styles.slideTrackAnimated : ""
+          layoutVersion > 0 || transition ? styles.slideTrackAnimated : ""
         }`}
         style={{ minHeight: `${stageHeight}px` }}
       >

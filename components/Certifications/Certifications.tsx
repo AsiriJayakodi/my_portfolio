@@ -542,8 +542,6 @@ export default function Certifications({
         typeof window !== "undefined" &&
         window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-      // Collapse any open inline certificate before sliding along the wire
-      setExpandedKeys({});
       setLayoutVersion((v) => v + 1);
 
       if (reducedMotion) {
@@ -562,13 +560,13 @@ export default function Certifications({
           const incomingPeekIdx = (nextStart + 2) % totalCerts;
           setStartIndex(nextStart);
           setTransition({
-            exiting: { entry: buildEntryForIndex(exitingIdx, true), fromSlot: 0 },
+            exiting: { entry: buildEntryForIndex(exitingIdx), fromSlot: 0 },
             shifting: {
-              entry: buildEntryForIndex(shiftingIdx, true),
+              entry: buildEntryForIndex(shiftingIdx),
               fromSlot: 1,
               toSlot: 0,
             },
-            entering: { entry: buildEntryForIndex(enteringIdx, true), toSlot: 1 },
+            entering: { entry: buildEntryForIndex(enteringIdx), toSlot: 1 },
             incomingPeek: buildEntryForIndex(incomingPeekIdx, true),
             direction: 1,
             nonce: transitionNonceRef.current,
@@ -579,13 +577,13 @@ export default function Certifications({
           const enteringIdx = nextStart;
           setStartIndex(nextStart);
           setTransition({
-            exiting: { entry: buildEntryForIndex(exitingIdx, true), fromSlot: 1 },
+            exiting: { entry: buildEntryForIndex(exitingIdx), fromSlot: 1 },
             shifting: {
-              entry: buildEntryForIndex(shiftingIdx, true),
+              entry: buildEntryForIndex(shiftingIdx),
               fromSlot: 0,
               toSlot: 1,
             },
-            entering: { entry: buildEntryForIndex(enteringIdx, true), toSlot: 0 },
+            entering: { entry: buildEntryForIndex(enteringIdx), toSlot: 0 },
             incomingPeek: null,
             direction: -1,
             nonce: transitionNonceRef.current,
@@ -594,9 +592,9 @@ export default function Certifications({
       } else {
         setStartIndex(nextStart);
         setTransition({
-          exiting: { entry: buildEntryForIndex(safeStart, true), fromSlot: 0 },
+          exiting: { entry: buildEntryForIndex(safeStart), fromSlot: 0 },
           shifting: null,
-          entering: { entry: buildEntryForIndex(nextStart, true), toSlot: 0 },
+          entering: { entry: buildEntryForIndex(nextStart), toSlot: 0 },
           incomingPeek: null,
           direction: dir,
           nonce: transitionNonceRef.current,
