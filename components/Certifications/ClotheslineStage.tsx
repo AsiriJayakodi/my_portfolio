@@ -729,6 +729,90 @@ export default function ClotheslineStage({
     ...(equalCardHeight ? { "--equal-card-h": `${equalCardHeight}px` } : {}),
   } as React.CSSProperties;
 
+  const renderedSlots: Array<{
+    reactKey: string;
+    role: "active" | "outgoing" | "peek";
+    stepPart?: "exiting" | "shifting" | "entering" | "incoming-peek";
+    entry: SlidingCardEntry;
+    zIndex: number;
+    isPeek: boolean;
+    idSuffix: string;
+  }> = transition
+    ? [
+        {
+          reactKey: `card-${transition.exiting.entry.key}`,
+          role: "outgoing",
+          stepPart: "exiting",
+          entry: transition.exiting.entry,
+          zIndex: 3,
+          isPeek: false,
+          idSuffix: `${uidPrefix}-card-${transition.exiting.entry.key}`,
+        },
+        ...(transition.shifting
+          ? [
+              {
+                reactKey: `card-${transition.shifting.entry.key}`,
+                role: "active" as const,
+                stepPart: "shifting" as const,
+                entry: transition.shifting.entry,
+                zIndex: 4,
+                isPeek: false,
+                idSuffix: `${uidPrefix}-card-${transition.shifting.entry.key}`,
+              },
+            ]
+          : []),
+        {
+          reactKey: `card-${transition.entering.entry.key}`,
+          role: "active",
+          stepPart: "entering",
+          entry: transition.entering.entry,
+          zIndex: 5,
+          isPeek: false,
+          idSuffix: `${uidPrefix}-card-${transition.entering.entry.key}`,
+        },
+        ...(transition.direction === 1 &&
+        transition.incomingPeek &&
+        renderIsTwoUp &&
+        renderSafeW >= 920 &&
+        canStep
+          ? [
+              {
+                reactKey: `peek-${transition.incomingPeek.key}`,
+                role: "peek" as const,
+                stepPart: "incoming-peek" as const,
+                entry: transition.incomingPeek,
+                zIndex: 2,
+                isPeek: true,
+                idSuffix: `${uidPrefix}-peek-${transition.incomingPeek.key}`,
+              },
+            ]
+          : []),
+      ]
+    : [
+        ...items.map((entry) => ({
+          reactKey: `card-${entry.key}`,
+          role: "active" as const,
+          stepPart: undefined,
+          entry,
+          zIndex: 4,
+          isPeek: false,
+          idSuffix: `${uidPrefix}-card-${entry.key}`,
+        })),
+        ...(showRightPeek && peekEntry
+          ? [
+              {
+                reactKey: `peek-${peekEntry.key}`,
+                role: "peek" as const,
+                stepPart: undefined,
+                entry: peekEntry,
+                zIndex: 2,
+                isPeek: true,
+                idSuffix: `${uidPrefix}-peek-${peekEntry.key}`,
+              },
+            ]
+          : []),
+      ];
+
   return (
     <div
       ref={stageRef}
@@ -802,154 +886,30 @@ export default function ClotheslineStage({
         }`}
         style={{ minHeight: `${stageHeight}px` }}
       >
-        {transition ? (
-          <>
-            {/* Single exiting card (reuses live card key so open image never remounts/reloads) */}
+        {renderedSlots.map((slot) => (
+          <div
+            key={slot.reactKey}
+            data-slide-role={slot.role}
+            data-step-part={slot.stepPart}
+            aria-hidden={slot.isPeek ? "true" : undefined}
+            className={styles.slidingCardWrap}
+            style={{
+              zIndex: slot.zIndex,
+              pointerEvents: slot.role === "active" ? undefined : "none",
+              ...cardBaseStyle,
+            }}
+          >
             <div
-              key={`card-${transition.exiting.entry.key}`}
-              data-slide-role="outgoing"
-              data-step-part="exiting"
-              className={styles.slidingCardWrap}
-              style={{ pointerEvents: "none", zIndex: 3, ...cardBaseStyle }}
+              data-hanging-assembly={slot.isPeek ? undefined : "true"}
+              className={styles.hangingCardAssembly}
             >
-              <div
-                data-hanging-assembly="true"
-                className={styles.hangingCardAssembly}
-              >
-                <ConnectingLoopSvg
-                  idSuffix={`${uidPrefix}-exit-${transition.nonce}`}
-                />
-                <div className={styles.tagShadowWrap}>
-                  <div className={styles.tagOuterFrame}>
-                    {transition.exiting.entry.node}
-                  </div>
-                </div>
+              <ConnectingLoopSvg idSuffix={slot.idSuffix} />
+              <div className={styles.tagShadowWrap}>
+                <div className={styles.tagOuterFrame}>{slot.entry.node}</div>
               </div>
             </div>
-
-            {/* Remaining card shifting smoothly along the curved wire */}
-            {transition.shifting && (
-              <div
-                key={`card-${transition.shifting.entry.key}`}
-                data-slide-role="active"
-                data-step-part="shifting"
-                className={styles.slidingCardWrap}
-                style={{ zIndex: 4, ...cardBaseStyle }}
-              >
-                <div
-                  data-hanging-assembly="true"
-                  className={styles.hangingCardAssembly}
-                >
-                  <ConnectingLoopSvg
-                    idSuffix={`${uidPrefix}-shift-${transition.shifting.entry.key}`}
-                  />
-                  <div className={styles.tagShadowWrap}>
-                    <div className={styles.tagOuterFrame}>
-                      {transition.shifting.entry.node}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Single entering card */}
-            <div
-              key={`card-${transition.entering.entry.key}`}
-              data-slide-role="active"
-              data-step-part="entering"
-              className={styles.slidingCardWrap}
-              style={{ zIndex: 5, ...cardBaseStyle }}
-            >
-              <div
-                data-hanging-assembly="true"
-                className={styles.hangingCardAssembly}
-              >
-                <ConnectingLoopSvg
-                  idSuffix={`${uidPrefix}-enter-${transition.entering.entry.key}`}
-                />
-                <div className={styles.tagShadowWrap}>
-                  <div className={styles.tagOuterFrame}>
-                    {transition.entering.entry.node}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Incoming right-edge peek card gliding in simultaneously on Next */}
-            {transition.direction === 1 &&
-              transition.incomingPeek &&
-              renderIsTwoUp &&
-              renderSafeW >= 920 &&
-              canStep && (
-                <div
-                  key={`peek-${transition.incomingPeek.key}`}
-                  data-slide-role="peek"
-                  data-step-part="incoming-peek"
-                  aria-hidden="true"
-                  className={styles.slidingCardWrap}
-                  style={{
-                    zIndex: 2,
-                    pointerEvents: "none",
-                    opacity: 0,
-                    ...cardBaseStyle,
-                  }}
-                >
-                  <div className={styles.hangingCardAssembly}>
-                    <ConnectingLoopSvg
-                      idSuffix={`${uidPrefix}-peek-${transition.incomingPeek.key}`}
-                    />
-                    <div className={styles.tagShadowWrap}>
-                      <div className={styles.tagOuterFrame}>
-                        {transition.incomingPeek.node}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-          </>
-        ) : (
-          <>
-            {items.map((entry, idx) => (
-              <div
-                key={`card-${entry.key}`}
-                data-slide-role="active"
-                className={styles.slidingCardWrap}
-                style={{ zIndex: 4, ...cardBaseStyle }}
-              >
-                <div
-                  data-hanging-assembly="true"
-                  className={styles.hangingCardAssembly}
-                >
-                  <ConnectingLoopSvg idSuffix={`${uidPrefix}-rest-${entry.key}-${idx}`} />
-                  <div className={styles.tagShadowWrap}>
-                    <div className={styles.tagOuterFrame}>{entry.node}</div>
-                  </div>
-                </div>
-              </div>
-            ))}
-            {showRightPeek && peekEntry && (
-              <div
-                key={`peek-${peekEntry.key}`}
-                data-slide-role="peek"
-                aria-hidden="true"
-                className={styles.slidingCardWrap}
-                style={{
-                  zIndex: 2,
-                  pointerEvents: "none",
-                  opacity: 0,
-                  ...cardBaseStyle,
-                }}
-              >
-                <div className={styles.hangingCardAssembly}>
-                  <ConnectingLoopSvg idSuffix={`${uidPrefix}-peek-${peekEntry.key}`} />
-                  <div className={styles.tagShadowWrap}>
-                    <div className={styles.tagOuterFrame}>{peekEntry.node}</div>
-                  </div>
-                </div>
-              </div>
-            )}
-          </>
-        )}
+          </div>
+        ))}
       </div>
     </div>
   );
