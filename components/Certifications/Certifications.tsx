@@ -148,11 +148,13 @@ function useWindowSize() {
 
 function InlineCertAccordion({
   isExpanded,
+  shouldLoad,
   imageUrl,
   title,
   onOpenPreview,
 }: {
   isExpanded: boolean;
+  shouldLoad: boolean;
   imageUrl: string;
   title: string;
   onOpenPreview: () => void;
@@ -255,14 +257,16 @@ function InlineCertAccordion({
           aria-label={`Open full preview for ${title}`}
           title="Click to preview full certificate"
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={imageUrl}
-            alt={title}
-            className={styles.certThumb}
-            loading="eager"
-            decoding="sync"
-          />
+          {shouldLoad && (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src={imageUrl}
+              alt={title}
+              className={styles.certThumb}
+              loading="eager"
+              decoding="async"
+            />
+          )}
         </button>
       </div>
     </div>
@@ -292,6 +296,28 @@ export default function Certifications({
   const [expandedKeys, setExpandedKeys] = useState<Record<string, boolean>>({});
   const [layoutVersion, setLayoutVersion] = useState(0);
   const [previewCert, setPreviewCert] = useState<CertificationItem | null>(null);
+  const [nearViewport, setNearViewport] = useState(isAdmin);
+
+  // Defer certificate image fetches until the visitor scrolls near this section (or expands a card)
+  useEffect(() => {
+    if (nearViewport) return;
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setNearViewport(true);
+      return;
+    }
+    const obs = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setNearViewport(true);
+          obs.disconnect();
+        }
+      },
+      { rootMargin: "350px 0px" }
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [nearViewport]);
 
   // Admin modal state
   const [showModal, setShowModal] = useState(false);
@@ -570,6 +596,7 @@ export default function Certifications({
 
                 <InlineCertAccordion
                   isExpanded={isExpanded}
+                  shouldLoad={nearViewport || isExpanded}
                   imageUrl={cert.imageUrl!}
                   title={cert.title}
                   onOpenPreview={() => setPreviewCert(cert)}
@@ -581,7 +608,7 @@ export default function Certifications({
       };
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [certifications, isAdmin, expandedKeys, toggleExpanded]
+    [certifications, isAdmin, expandedKeys, toggleExpanded, nearViewport]
   );
 
   const activeEntries: SlidingCardEntry[] = Array.from(

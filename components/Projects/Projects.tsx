@@ -191,6 +191,8 @@ function ProjectCard({
               src={p.image}
               alt={p.title}
               draggable={false}
+              loading="lazy"
+              decoding="async"
               className={styles.projectImage}
               onError={() => setFailedSrc(p.image)}
             />
@@ -285,9 +287,12 @@ export default function Projects({ isAdmin = false }: { isAdmin?: boolean }) {
   const [formLive, setFormLive] = useState('');
   const [formColor, setFormColor] = useState('#ffffff');
 
-  const loadProjects = async () => {
+  const loadProjects = async (forceRefresh = false) => {
     try {
-      const res = await fetch('/api/projects', { cache: 'no-store' });
+      const res = await fetch(
+        '/api/projects',
+        isAdmin || forceRefresh ? { cache: 'no-store' } : undefined
+      );
       const data = await res.json();
       if (Array.isArray(data)) {
         setProjects(data);
@@ -379,7 +384,7 @@ export default function Projects({ isAdmin = false }: { isAdmin?: boolean }) {
 
       if (res.ok) {
         setShowModal(false);
-        loadProjects();
+        loadProjects(true);
       } else {
         alert('Failed to save project');
       }
@@ -393,7 +398,7 @@ export default function Projects({ isAdmin = false }: { isAdmin?: boolean }) {
     try {
       const res = await fetch(`/api/projects/${id}`, { method: 'DELETE' });
       if (res.ok) {
-        loadProjects();
+        loadProjects(true);
       } else {
         alert('Failed to delete project');
       }

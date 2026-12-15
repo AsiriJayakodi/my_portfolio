@@ -52,9 +52,12 @@ export default function Experience({ isAdmin = false }: { isAdmin?: boolean }) {
   const [formDescription, setFormDescription] = useState('');
   const [formCategory, setFormCategory] = useState('');
 
-  const loadExperiences = async () => {
+  const loadExperiences = async (forceRefresh = false) => {
     try {
-      const res = await fetch('/api/experience');
+      const res = await fetch(
+        '/api/experience',
+        isAdmin || forceRefresh ? { cache: 'no-store' } : undefined
+      );
       if (res.ok) {
         const data = await res.json();
         setExperiences(data);
@@ -68,7 +71,7 @@ export default function Experience({ isAdmin = false }: { isAdmin?: boolean }) {
 
   useEffect(() => {
     let active = true;
-    fetch('/api/experience')
+    fetch('/api/experience', isAdmin ? { cache: 'no-store' } : undefined)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (active && data) {
@@ -86,7 +89,7 @@ export default function Experience({ isAdmin = false }: { isAdmin?: boolean }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [isAdmin]);
 
   const syncTimelineScroll = useCallback(() => {
     const timelineEl = timelineRef.current;
