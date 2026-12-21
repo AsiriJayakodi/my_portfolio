@@ -176,6 +176,17 @@ export function serializeProject<T extends { _id?: unknown; image?: string; upda
   return doc;
 }
 
+export const PROFILE_AVATAR_ENDPOINT = "/api/profile/avatar";
+
+/** Replaces an inline base64 avatar with a cacheable binary endpoint URL */
+export function serializeProfileAvatar<T extends { avatarUrl?: string; updatedAt?: unknown }>(profile: T): T {
+  const raw = (profile.avatarUrl || "").trim();
+  if (raw.startsWith("data:image/")) {
+    return { ...profile, avatarUrl: `${PROFILE_AVATAR_ENDPOINT}?v=${versionOf(profile.updatedAt)}` };
+  }
+  return profile;
+}
+
 /** Decodes a `data:image/...;base64,` URL into raw bytes */
 export function decodeImageDataUrl(raw: string): { contentType: string; body: Uint8Array } | null {
   const match = raw.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);

@@ -2,7 +2,13 @@ import { NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/db';
 import Profile from '@/models/Profile';
 import { checkAdminSession } from '@/lib/auth';
-import { getCached, setCached, invalidateCache } from '@/lib/serverCache';
+import {
+  getCached,
+  setCached,
+  invalidateCache,
+  serializeProfileAvatar,
+  PROFILE_AVATAR_ENDPOINT,
+} from '@/lib/serverCache';
 
 const DEFAULT_PROFILE = {
   name: "Asiri Indrajith Jayakodi",
@@ -59,7 +65,8 @@ export async function GET() {
       profile = await Profile.create(DEFAULT_PROFILE);
     }
 
-    const profileObj = profile.toObject ? profile.toObject() : { ...profile };
+    // Inline base64 avatars are served from /api/profile/avatar to keep this JSON small
+    const profileObj = serializeProfileAvatar(profile.toObject ? profile.toObject() : { ...profile });
     if (!profileObj.avatarUrl || profileObj.avatarUrl.includes('avatars.githubusercontent.com')) {
       profileObj.avatarUrl = DEFAULT_PROFILE.avatarUrl;
     }
@@ -86,6 +93,11 @@ export async function PUT(request: Request) {
 
     await connectToDatabase();
     const body = await request.json();
+
+    // Preserve the stored avatar if the client echoed back the lightweight proxy URL
+    if (body && typeof body.avatarUrl === 'string' && body.avatarUrl.trim().startsWith(PROFILE_AVATAR_ENDPOINT)) {
+      delete body.avatarUrl;
+    }
 
     let profile = await Profile.findOne({});
     if (profile) {
