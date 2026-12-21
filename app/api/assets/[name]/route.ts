@@ -3,6 +3,9 @@ import connectToDatabase from '@/lib/db';
 import SiteAsset from '@/models/SiteAsset';
 import { getCached, setCached } from '@/lib/serverCache';
 
+// Asset names are not versioned, so the Vercel CDN copy refreshes daily (browsers keep the long cache as before)
+const ASSET_CACHE_CONTROL = 'public, max-age=31536000, s-maxage=86400, stale-while-revalidate=604800';
+
 interface CachedAsset {
   contentType: string;
   body: Uint8Array;
@@ -25,7 +28,7 @@ export async function GET(
         status: 200,
         headers: {
           'Content-Type': cached.contentType,
-          'Cache-Control': 'public, max-age=31536000, immutable',
+          'Cache-Control': ASSET_CACHE_CONTROL,
         },
       });
     }
@@ -47,7 +50,7 @@ export async function GET(
       status: 200,
       headers: {
         'Content-Type': asset.contentType,
-        'Cache-Control': 'public, max-age=31536000, immutable',
+        'Cache-Control': ASSET_CACHE_CONTROL,
       },
     });
   } catch (error) {
