@@ -124,3 +124,66 @@ export function serializeCertification(doc: RawCertDoc) {
     displayOrder: typeof doc.displayOrder === "number" ? doc.displayOrder : 0,
   };
 }
+
+/** Matches the leading bytes of an inline base64 image without returning the whole string */
+function inlineImageMarker(field: string) {
+  return {
+    $cond: [
+      {
+        $eq: [
+          { $substrBytes: [{ $ifNull: [field, ""] }, 0, 11] },
+          "data:image/",
+        ],
+      },
+      "data:image/",
+      { $ifNull: [field, ""] },
+    ],
+  };
+}
+
+function versionOf(updatedAt: unknown): number {
+  const ver = updatedAt ? new Date(updatedAt as string).getTime() : 1;
+  return Number.isFinite(ver) ? ver : 1;
+}
+
+/**
+ * Lists projects without pulling multi-megabyte inline base64 screenshots out of MongoDB.
+ * Inline images are swapped for a cacheable binary endpoint URL by `serializeProject`.
+ */
+export const LIGHTWEIGHT_PROJECT_PIPELINE = [
+  { $sort: { createdAt: -1 as const } },
+  {
+    $project: {
+      title: 1,
+      description: 1,
+      tags: 1,
+      githubUrl: 1,
+      liveUrl: 1,
+      color: 1,
+      createdAt: 1,
+      updatedAt: 1,
+      image: inlineImageMarker("$image"),
+    },
+  },
+];
+
+export function serializeProject<T extends { _id?: unknown; image?: string; updatedAt?: unknown }>(doc: T): T {
+  const id = doc._id ? String(doc._id) : "";
+  const rawImg = (doc.image || "").trim();
+  if (rawImg.startsWith("data:image/") && id) {
+    return { ...doc, image: `/api/projects/${id}/image?v=${versionOf(doc.updatedAt)}` };
+  }
+  return doc;
+}
+
+/** Decodes a `data:image/...;base64,` URL into raw bytes */
+export function decodeImageDataUrl(raw: string): { contentType: string; body: Uint8Array } | null {
+  const match = raw.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+  if (!match) return null;
+  return { contentType: match[1], body: new Uint8Array(Buffer.from(match[2], "base64")) };
+}
+
+/** Browser + Vercel CDN caching for version-busted image URLs (Vercel's CDN ignores plain max-age) */
+export const IMMUTABLE_IMAGE_HEADERS = {
+  "Cache-Control": "public, max-age=31536000, s-maxage=31536000, immutable",
+};
