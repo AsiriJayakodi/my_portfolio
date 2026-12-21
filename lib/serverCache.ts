@@ -1,3 +1,5 @@
+import { revalidatePath } from "next/cache";
+
 interface CacheEntry<T> {
   value: T;
   expiresAt: number;
@@ -32,6 +34,14 @@ export function setCached<T>(key: string, value: T, ttlMs: number): void {
 }
 
 export function invalidateCache(prefix: string): void {
+  if (prefix === "ssr:home") {
+    // The home page is statically regenerated (ISR); purge it so admin edits show up on the next visit
+    try {
+      revalidatePath("/");
+    } catch {
+      // Outside a request scope there is nothing to revalidate
+    }
+  }
   const store = getStore();
   for (const key of Array.from(store.keys())) {
     if (key === prefix || key.startsWith(prefix)) {

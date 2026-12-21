@@ -22,7 +22,10 @@ import {
   type RawCertDoc,
 } from "@/lib/serverCache";
 
-export const dynamic = "force-dynamic";
+// Incremental Static Regeneration: the HTML is served from Vercel's CDN instead of
+// waiting on a serverless cold start + MongoDB for every visit. Admin edits purge it
+// on demand via revalidatePath("/") (see invalidateCache("ssr:home")).
+export const revalidate = 300;
 
 interface InitialPageAssets {
   logoUrl: string;
@@ -31,7 +34,8 @@ interface InitialPageAssets {
 }
 
 const SSR_CACHE_KEY = "ssr:home";
-const SSR_CACHE_TTL_MS = 5 * 60 * 1000;
+// Short-lived: ISR already caches the rendered page, this only dedupes concurrent regenerations
+const SSR_CACHE_TTL_MS = 60 * 1000;
 
 async function fetchInitialPageAssetsFromDb(): Promise<InitialPageAssets> {
   let logoUrl = "";
