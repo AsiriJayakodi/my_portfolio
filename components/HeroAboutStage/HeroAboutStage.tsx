@@ -63,17 +63,33 @@ export default function HeroAboutStage({
     let targetS = 0;
     let currentS = 0;
 
+    // Skip style writes when the value is unchanged: every custom-property write
+    // invalidates style for the whole track subtree, which made scrolling janky.
+    // (applyStatic clears the memo since it writes directly.)
+    const lastTrack = new Map<string, string>();
+    const lastInner = new Map<string, string>();
+    const setVar = (name: string, value: string) => {
+      if (lastTrack.get(name) === value) return;
+      lastTrack.set(name, value);
+      track.style.setProperty(name, value);
+    };
+    const setInner = (prop: "opacity" | "transform" | "visibility" | "pointerEvents", value: string) => {
+      if (lastInner.get(prop) === value) return;
+      lastInner.set(prop, value);
+      inner.style[prop] = value;
+    };
+
     const setPhase = (phase: string) => {
       if (track.dataset.phase !== phase) track.dataset.phase = phase;
     };
 
     const applyStatic = () => {
+      lastTrack.clear();
       track.style.setProperty("--hero-p", "0");
       track.style.setProperty("--about-in", "1");
       track.style.setProperty("--about-out", "0");
       track.style.setProperty("--about-pan", "0");
       track.style.setProperty("--about-pan-max", "0px");
-      document.documentElement.style.setProperty("--hero-scroll-p", "0");
       setPhase("about");
     };
 
@@ -93,24 +109,24 @@ export default function HeroAboutStage({
       const nextIn = ease(clamp01((t - NEXT_IN_START) / (NEXT_IN_END - NEXT_IN_START)));
 
       if (d <= 0) {
-        inner.style.opacity = "1";
-        inner.style.transform = "none";
-        inner.style.visibility = "visible";
-        inner.style.pointerEvents = "auto";
+        setInner("opacity", "1");
+        setInner("transform", "none");
+        setInner("visibility", "visible");
+        setInner("pointerEvents", "auto");
       } else if (d >= zonePx || nextIn <= 0.001) {
-        inner.style.opacity = "0";
+        setInner("opacity", "0");
         // keep it counter-translated so it never drifts into view while hidden
-        inner.style.transform = d >= zonePx ? "none" : `translate3d(0, ${(-d).toFixed(2)}px, 0)`;
-        inner.style.visibility = "hidden";
-        inner.style.pointerEvents = "none";
+        setInner("transform", d >= zonePx ? "none" : `translate3d(0, ${(-d).toFixed(2)}px, 0)`);
+        setInner("visibility", "hidden");
+        setInner("pointerEvents", "none");
       } else {
-        inner.style.opacity = nextIn.toFixed(4);
-        inner.style.transform = `translate3d(0, ${(-d).toFixed(2)}px, 0) scale(${(0.88 + nextIn * 0.12).toFixed(4)})`;
-        inner.style.visibility = "visible";
-        inner.style.pointerEvents = nextIn > 0.6 ? "auto" : "none";
+        setInner("opacity", nextIn.toFixed(4));
+        setInner("transform", `translate3d(0, ${(-d).toFixed(2)}px, 0) scale(${(0.88 + nextIn * 0.12).toFixed(4)})`);
+        setInner("visibility", "visible");
+        setInner("pointerEvents", nextIn > 0.6 ? "auto" : "none");
       }
 
-      track.style.setProperty("--about-out", aboutOut.toFixed(4));
+      setVar("--about-out", aboutOut.toFixed(4));
       return aboutOut;
     };
 
@@ -121,11 +137,10 @@ export default function HeroAboutStage({
       const panMax = mobile ? Math.max(0, aboutLayer.scrollHeight - window.innerHeight + 24) : 0;
       const aboutPan = mobile && panMax > 0 ? ease(clamp01((currentS - 1.3) / 1.15)) : 0;
 
-      track.style.setProperty("--hero-p", heroP.toFixed(4));
-      track.style.setProperty("--about-in", aboutIn.toFixed(4));
-      track.style.setProperty("--about-pan", aboutPan.toFixed(4));
-      track.style.setProperty("--about-pan-max", `${panMax.toFixed(1)}px`);
-      document.documentElement.style.setProperty("--hero-scroll-p", heroP.toFixed(4));
+      setVar("--hero-p", heroP.toFixed(4));
+      setVar("--about-in", aboutIn.toFixed(4));
+      setVar("--about-pan", aboutPan.toFixed(4));
+      setVar("--about-pan-max", `${panMax.toFixed(1)}px`);
     };
 
     const tick = () => {

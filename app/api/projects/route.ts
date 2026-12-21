@@ -2,7 +2,13 @@ import { NextResponse } from 'next/server';
 import connectToDatabase from '../../../lib/db';
 import Project from '../../../models/Project';
 import { checkAdminSession } from '@/lib/auth';
-import { getCached, setCached, invalidateCache } from '@/lib/serverCache';
+import {
+  getCached,
+  setCached,
+  invalidateCache,
+  serializeProject,
+  LIGHTWEIGHT_PROJECT_PIPELINE,
+} from '@/lib/serverCache';
 
 export const dynamic = 'force-dynamic';
 
@@ -73,15 +79,17 @@ export async function GET() {
     }
 
     // Fetch projects from the database
-    let projects = await Project.find({}).sort({ createdAt: -1 }).lean();
+    // Lightweight listing: inline base64 screenshots are served from /api/projects/[id]/image instead
+    let projects = await Project.aggregate(LIGHTWEIGHT_PROJECT_PIPELINE);
     
     // Auto-seed if database is empty
     if (projects.length === 0) {
       console.log("Projects collection is empty. Seeding default projects...");
       await Project.insertMany(DEFAULT_PROJECTS);
-      projects = await Project.find({}).sort({ createdAt: -1 }).lean();
+      projects = await Project.aggregate(LIGHTWEIGHT_PROJECT_PIPELINE);
     }
 
+    projects = projects.map((doc) => serializeProject(doc));
     setCached(PROJECTS_CACHE_KEY, projects, PROJECTS_CACHE_TTL_MS);
     return NextResponse.json(projects, { headers: PUBLIC_CACHE_HEADERS });
   } catch (error) {

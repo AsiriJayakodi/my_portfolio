@@ -17,6 +17,15 @@ export async function PUT(
     const { id } = await params;
     const body = await request.json();
 
+    // Preserve the stored base64 image if the admin kept the lightweight proxy URL
+    if (
+      body &&
+      typeof body.image === 'string' &&
+      body.image.trim().startsWith(`/api/projects/${id}/image`)
+    ) {
+      delete body.image;
+    }
+
     await connectToDatabase();
     const updatedProject = await Project.findByIdAndUpdate(id, body, {
       new: true,
@@ -28,6 +37,7 @@ export async function PUT(
     }
 
     invalidateCache('api:projects');
+    invalidateCache(`project:image:${id}`);
     return NextResponse.json(updatedProject);
   } catch (error) {
     console.error('Failed to update project:', error);
@@ -54,6 +64,7 @@ export async function DELETE(
     }
 
     invalidateCache('api:projects');
+    invalidateCache(`project:image:${id}`);
     return NextResponse.json({ success: true, message: 'Project deleted successfully' });
   } catch (error) {
     console.error('Failed to delete project:', error);

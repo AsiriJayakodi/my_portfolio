@@ -1,3 +1,5 @@
+import { revalidatePath } from "next/cache";
+
 interface CacheEntry<T> {
   value: T;
   expiresAt: number;
@@ -32,6 +34,14 @@ export function setCached<T>(key: string, value: T, ttlMs: number): void {
 }
 
 export function invalidateCache(prefix: string): void {
+  if (prefix === "ssr:home") {
+    // The home page is statically regenerated (ISR); purge it so admin edits show up on the next visit
+    try {
+      revalidatePath("/");
+    } catch {
+      // Outside a request scope there is nothing to revalidate
+    }
+  }
   const store = getStore();
   for (const key of Array.from(store.keys())) {
     if (key === prefix || key.startsWith(prefix)) {
@@ -124,3 +134,77 @@ export function serializeCertification(doc: RawCertDoc) {
     displayOrder: typeof doc.displayOrder === "number" ? doc.displayOrder : 0,
   };
 }
+
+/** Matches the leading bytes of an inline base64 image without returning the whole string */
+function inlineImageMarker(field: string) {
+  return {
+    $cond: [
+      {
+        $eq: [
+          { $substrBytes: [{ $ifNull: [field, ""] }, 0, 11] },
+          "data:image/",
+        ],
+      },
+      "data:image/",
+      { $ifNull: [field, ""] },
+    ],
+  };
+}
+
+function versionOf(updatedAt: unknown): number {
+  const ver = updatedAt ? new Date(updatedAt as string).getTime() : 1;
+  return Number.isFinite(ver) ? ver : 1;
+}
+
+/**
+ * Lists projects without pulling multi-megabyte inline base64 screenshots out of MongoDB.
+ * Inline images are swapped for a cacheable binary endpoint URL by `serializeProject`.
+ */
+export const LIGHTWEIGHT_PROJECT_PIPELINE = [
+  { $sort: { createdAt: -1 as const } },
+  {
+    $project: {
+      title: 1,
+      description: 1,
+      tags: 1,
+      githubUrl: 1,
+      liveUrl: 1,
+      color: 1,
+      createdAt: 1,
+      updatedAt: 1,
+      image: inlineImageMarker("$image"),
+    },
+  },
+];
+
+export function serializeProject<T extends { _id?: unknown; image?: string; updatedAt?: unknown }>(doc: T): T {
+  const id = doc._id ? String(doc._id) : "";
+  const rawImg = (doc.image || "").trim();
+  if (rawImg.startsWith("data:image/") && id) {
+    return { ...doc, image: `/api/projects/${id}/image?v=${versionOf(doc.updatedAt)}` };
+  }
+  return doc;
+}
+
+export const PROFILE_AVATAR_ENDPOINT = "/api/profile/avatar";
+
+/** Replaces an inline base64 avatar with a cacheable binary endpoint URL */
+export function serializeProfileAvatar<T extends { avatarUrl?: string; updatedAt?: unknown }>(profile: T): T {
+  const raw = (profile.avatarUrl || "").trim();
+  if (raw.startsWith("data:image/")) {
+    return { ...profile, avatarUrl: `${PROFILE_AVATAR_ENDPOINT}?v=${versionOf(profile.updatedAt)}` };
+  }
+  return profile;
+}
+
+/** Decodes a `data:image/...;base64,` URL into raw bytes */
+export function decodeImageDataUrl(raw: string): { contentType: string; body: Uint8Array } | null {
+  const match = raw.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+  if (!match) return null;
+  return { contentType: match[1], body: new Uint8Array(Buffer.from(match[2], "base64")) };
+}
+
+/** Browser + Vercel CDN caching for version-busted image URLs (Vercel's CDN ignores plain max-age) */
+export const IMMUTABLE_IMAGE_HEADERS = {
+  "Cache-Control": "public, max-age=31536000, s-maxage=31536000, immutable",
+};
