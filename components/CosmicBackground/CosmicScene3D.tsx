@@ -308,14 +308,32 @@ function ScrollAndPointerRig({
   pointerRef: React.MutableRefObject<{ x: number; y: number }>;
   reducedMotion: boolean;
 }) {
+  // Reading scrollHeight forces a synchronous layout; doing it every frame (while scroll
+  // handlers write styles) caused layout thrashing. Cache it and refresh only on resize.
+  const maxScrollRef = useRef(1);
+
+  useEffect(() => {
+    const measure = () => {
+      maxScrollRef.current = Math.max(
+        document.documentElement.scrollHeight - window.innerHeight,
+        1
+      );
+    };
+    measure();
+    window.addEventListener("resize", measure, { passive: true });
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    ro?.observe(document.body);
+    return () => {
+      window.removeEventListener("resize", measure);
+      ro?.disconnect();
+    };
+  }, []);
+
   useFrame((state) => {
     if (reducedMotion) return;
     const { camera } = state;
 
-    const maxScroll = Math.max(
-      document.documentElement.scrollHeight - window.innerHeight,
-      1
-    );
+    const maxScroll = maxScrollRef.current;
     const scrollProgress = settings.cosmicParallax
       ? Math.min(window.scrollY / maxScroll, 1)
       : 0;
