@@ -7,12 +7,36 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { fetchProfileData, clearProfileCache } from '@/lib/profileClient';
 import dynamic from 'next/dynamic';
+import { getImageProps } from 'next/image';
 import ErrorBoundary from '@/components/ErrorBoundary';
 
 const Hero3DBackground = dynamic(
   () => import('@/components/ThreeScene/Hero3DBackground'),
   { ssr: false, loading: () => null }
 );
+
+const HERO_IMAGE_FALLBACK = "/api/assets/profile-hero.png";
+
+/**
+ * Responsive WebP srcSet for the hero portrait (intrinsic 764x1024) via the Next.js image
+ * optimizer, so phones download a small WebP instead of the ~620 KB source PNG.
+ * Spread onto the existing plain <img> so its styling and layout stay exactly the same.
+ */
+function getHeroImageAttrs(src: string) {
+  if (!src.startsWith("/api/assets/") || src.includes("?")) return { src };
+  try {
+    const { props } = getImageProps({
+      src,
+      alt: "",
+      width: 764,
+      height: 1024,
+      sizes: "(max-width: 960px) 82vw, 585px",
+    });
+    return { src: props.src, srcSet: props.srcSet, sizes: props.sizes };
+  } catch {
+    return { src };
+  }
+}
 
 const subscribe = () => () => { };
 const getClientSnapshot = () => true;
@@ -349,7 +373,7 @@ export default function Hero({
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={initialHeroImageSrc || "/api/assets/profile-hero.png"}
+                  {...getHeroImageAttrs(initialHeroImageSrc || HERO_IMAGE_FALLBACK)}
                   alt={profile?.name || "Asiri Indrajith"}
                   className={styles.portraitImg}
                   fetchPriority="high"

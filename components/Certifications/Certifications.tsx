@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { optimizeCloudinaryUrl } from "@/lib/imageOptimize";
 import {
   Building2,
   Calendar,
@@ -260,7 +261,7 @@ function InlineCertAccordion({
           {shouldLoad && (
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
-              src={imageUrl}
+              src={optimizeCloudinaryUrl(imageUrl, 828)}
               alt={title}
               className={styles.certThumb}
               loading="eager"
